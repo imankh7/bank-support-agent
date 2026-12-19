@@ -10,3 +10,5 @@ wheels/
 .venv
 .env
 CLAUDE.md
+.chroma/
+data/guides/
