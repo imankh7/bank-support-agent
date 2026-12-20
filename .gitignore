@@ -12,3 +12,4 @@ wheels/
 CLAUDE.md
 .chroma/
 data/guides/
+data/bank.db

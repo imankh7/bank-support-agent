@@ -1,4 +1,5 @@
 import sys
+from uuid import uuid4
 
 
 def make_message(role: str, text: str) -> dict:
@@ -9,12 +10,28 @@ def print_reply(reply: str, sources: dict) -> None:
     for url, title in sources.items():
         print(f"  Source: {title} - {url}")
 
+def choose_customer() -> int:
+    from bank_agent.database import CUSTOMERS, setup
+
+    setup()
+    names = {str(number): name for number, name in CUSTOMERS}
+    for number, name in names.items():
+        print(f"{number}. {name}")
+    while True:
+        choice = input("Log in as customer number: ").strip()
+        if choice in names:
+            print(f"Logged in as {names[choice]}.")
+            return int(choice)
+
+
 def run_chat() -> None:
     from bank_agent.answer import answer
 
     messages = []
+    session_id = str(uuid4())
     print("Maple Ledger Bank assistant. Type quit to leave.")
     try:
+        customer_id = choose_customer()
         while True:
             question = input("You: ").strip()
             if not question:
@@ -22,7 +39,7 @@ def run_chat() -> None:
             if question.lower() == "quit":
                 break
 
-            reply, sources = answer(messages, question)
+            reply, sources = answer(messages, question, customer_id, session_id)
             print_reply(reply, sources)
             messages.append(make_message("user", question))
             messages.append(make_message("assistant", reply))
@@ -42,5 +59,5 @@ def main() -> None:
     from bank_agent.answer import answer
 
     question = " ".join(sys.argv[1:])
-    print_reply(*answer([], question))
+    print_reply(*answer([], question, choose_customer(), str(uuid4())))
     

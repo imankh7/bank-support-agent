@@ -1,7 +1,9 @@
 from bank_agent import make_message
-from bank_agent.llm import chat
+from bank_agent.database import get_cards
+from bank_agent.llm import chat, chat_with_tools
 from bank_agent.rag import search
 from bank_agent.router import choose_route
+from bank_agent.tools import TOOLS, run_tool
 
 HANDOFF_NOTE = "Note: this customer needs a human advisor."
 
@@ -26,12 +28,28 @@ def find_passages(history: list[dict], question: str) -> list[dict]:
     return passages
 
 
-def answer(history: list[dict], question: str) -> tuple[str, dict]:
+def describe_cards(customer_id: int) -> str:
+    cards = [f"{c['type']} ending in {c['last4']} ({c['status']})" for c in get_cards(customer_id)]
+    return "Customer's cards: " + ", ".join(cards)
+
+
+def answer(
+    history: list[dict], question: str, customer_id: int, session_id: str
+) -> tuple[str, dict]:
     route = choose_route(history, question)
-    print(f"[debug] route: {route}")
     passages = [] if route == "direct" else find_passages(history, question)
     prompt = build_prompt(question, passages, route)
-    reply = chat(history + [make_message("user", prompt)])
+
+    if route == "escalate":
+        prompt += f"\n{describe_cards(customer_id)}"
+
+        def run(name: str, inputs: dict) -> dict:
+            return run_tool(name, inputs, customer_id, session_id)
+
+        reply = chat_with_tools(history + [make_message("user", prompt)], TOOLS, run)
+    else:
+        reply = chat(history + [make_message("user", prompt)])
+
     sources = {
         p["url"]: p["title"]
         for number, p in enumerate(passages, start=1)
