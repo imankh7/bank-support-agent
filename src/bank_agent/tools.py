@@ -37,6 +37,8 @@ TOOLS = {
                 "description": (
                     "Freeze a card that is lost, stolen or used by someone else. "
                     "The app shows the customer their cards, and they choose which one to freeze or cancel."
+                    "A fraud ticket is opened automatically, so don't create another ticket for the same card."
+
                 ),
                 "inputSchema": {"json": {"type": "object", "properties": {}}},
             }
@@ -58,22 +60,34 @@ def choose_card(cards: list[dict]) -> dict | None:
             return cards[int(choice) - 1]
 
 
-def run_freeze_card(customer_id: int) -> dict:
+def run_freeze_card(customer_id: int, session_id: str) -> dict:
     active = [card for card in get_cards(customer_id) if card["status"] == "active"]
     if not active:
         return {"error": "This customer has no active cards to freeze."}
     card = choose_card(active)
     if card is None:
-        return {"result": "The customer chose not to freeze a card. Nothing was frozen."}
+        number = create_ticket(
+            customer_id, session_id, "fraud", "Customer reported a lost or stolen card but chose not to freeze it."
+        )
+        print(f"[Bank system] Ticket {number} created.")
+        return {
+            "result": f"The customer chose not to freeze a card. Nothing was frozen. Fraud ticket {number} was opened so an advisor can follow up.",
+            "ticket_number": number,
+        }
     if not freeze_card(customer_id, card["last4"]):
         return {"error": "The card could not be frozen."}
-    print(f"[Bank system] {card['type'].capitalize()} card ending in {card['last4']} frozen.")
-    return {"result": f"The {card['type']} card ending in {card['last4']} is now frozen."}
-
+    name = f"{card['type'].capitalize()} card ending in {card['last4']}"
+    print(f"[Bank system] {name} frozen.")
+    number = create_ticket(customer_id, session_id, "fraud", f"{name} reported lost or stolen and frozen.")
+    print(f"[Bank system] Ticket {number} created.")
+    return {
+        "result": f"The {name.lower()} is now frozen. Fraud ticket {number} was opened for a human advisor.",
+        "ticket_number": number,
+    }
 
 def run_tool(name: str, inputs: dict, customer_id: int, session_id: str) -> dict:
     if name == "freeze_card":
-        return run_freeze_card(customer_id)
+        return run_freeze_card(customer_id, session_id)
     if name == "create_support_ticket":
         category = inputs.get("category")
         summary = str(inputs.get("summary", "")).strip()

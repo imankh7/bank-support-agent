@@ -1,3 +1,5 @@
+from contextlib import closing
+
 import pytest
 
 from bank_agent import database, tools
@@ -49,3 +51,22 @@ def test_ticket_with_unknown_category_is_refused():
         "create_support_ticket", {"category": "party", "summary": "Hi"}, SAM, "session"
     )
     assert "error" in result
+
+def tickets():
+    with closing(database.connect()) as db:
+        return [tuple(row) for row in db.execute("SELECT customer_id, category, session_id FROM tickets")]
+
+
+def test_freeze_opens_a_fraud_ticket(monkeypatch):
+    type_answers(monkeypatch, "1")
+    result = tools.run_tool("freeze_card", {}, SAM, "session")
+    assert result["ticket_number"] == 1
+    assert tickets() == [(SAM, "fraud", "session")]
+
+
+def test_zero_still_opens_a_fraud_ticket(monkeypatch):
+    type_answers(monkeypatch, "0")
+    result = tools.run_tool("freeze_card", {}, SAM, "session")
+    assert statuses(SAM) == {"4821": "active"}
+    assert result["ticket_number"] == 1
+    assert tickets() == [(SAM, "fraud", "session")]
