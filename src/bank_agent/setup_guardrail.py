@@ -33,7 +33,6 @@ TOPICS = [
 
 FILTERS = ["SEXUAL", "VIOLENCE", "HATE", "INSULTS", "MISCONDUCT"]
 PRIVATE = [
-    "CREDIT_DEBIT_CARD_NUMBER",
     "CREDIT_DEBIT_CARD_CVV",
     "CREDIT_DEBIT_CARD_EXPIRY",
     "PIN",
@@ -41,6 +40,9 @@ PRIVATE = [
     "CA_SOCIAL_INSURANCE_NUMBER",
     "INTERNATIONAL_BANK_ACCOUNT_NUMBER",
 ]
+# A full card number: 13 to 19 digits, with or without spaces or dashes.
+# A regex, not the model-based detector, so "card ending in 4821" is never masked.
+CARD_NUMBER = r"\b(?:\d[ -]?){12,18}\d\b"
 
 
 def settings() -> dict:
@@ -61,7 +63,17 @@ def settings() -> dict:
             "piiEntitiesConfig": [
                 {"type": kind, "action": "ANONYMIZE", "inputAction": "NONE", "outputAction": "ANONYMIZE"}
                 for kind in PRIVATE
-            ]
+            ],
+            "regexesConfig": [
+                {
+                    "name": "full_card_number",
+                    "description": "A full card number: 13 to 19 digits, with or without spaces or dashes.",
+                    "pattern": CARD_NUMBER,
+                    "action": "ANONYMIZE",
+                    "inputAction": "NONE",
+                    "outputAction": "ANONYMIZE",
+                }
+            ],
         },
         "contextualGroundingPolicyConfig": {
             "filtersConfig": [
