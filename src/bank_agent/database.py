@@ -3,6 +3,8 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
+from bank_agent.privacy import hide_private
+
 DB_PATH = Path("data/bank.db")
 
 SCHEMA = """
@@ -24,6 +26,19 @@ CREATE TABLE IF NOT EXISTS tickets (
     category TEXT NOT NULL,
     summary TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'open',
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sessions (
+    id TEXT PRIMARY KEY,
+    customer_id INTEGER NOT NULL REFERENCES customers (id),
+    started_at TEXT NOT NULL,
+    summary TEXT
+);
+CREATE TABLE IF NOT EXISTS messages (
+    id INTEGER PRIMARY KEY,
+    session_id TEXT NOT NULL REFERENCES sessions (id),
+    role TEXT NOT NULL,
+    text TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
 """
@@ -69,7 +84,7 @@ def create_ticket(customer_id: int, session_id: str, category: str, summary: str
         cursor = db.execute(
             "INSERT INTO tickets (customer_id, session_id, category, summary, created_at) "
             "VALUES (?, ?, ?, ?, ?)",
-            (customer_id, session_id, category, summary, created_at),
+            (customer_id, session_id, category, hide_private(summary), created_at),
         )
         return cursor.lastrowid
 
@@ -81,3 +96,48 @@ def freeze_card(customer_id: int, last4: str) -> bool:
             (customer_id, last4),
         )
         return cursor.rowcount == 1
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def start_session(customer_id: int, session_id: str) -> None:
+    with closing(connect()) as db, db:
+        db.execute(
+            "INSERT INTO sessions (id, customer_id, started_at) VALUES (?, ?, ?)",
+            (session_id, customer_id, now()),
+        )
+
+
+def save_message(session_id: str, role: str, text: str) -> None:
+    with closing(connect()) as db, db:
+        db.execute(
+            "INSERT INTO messages (session_id, role, text, created_at) VALUES (?, ?, ?, ?)",
+            (session_id, role, hide_private(text), now()),
+        )
+
+
+def get_messages(session_id: str) -> list[dict]:
+    with closing(connect()) as db:
+        rows = db.execute(
+            "SELECT role, text FROM messages WHERE session_id = ? ORDER BY id",
+            (session_id,),
+        )
+        return [dict(row) for row in rows]
+
+
+def save_summary(session_id: str, summary: str) -> None:
+    with closing(connect()) as db, db:
+        db.execute(
+            "UPDATE sessions SET summary = ? WHERE id = ?",
+            (hide_private(summary), session_id),
+        )
+
+
+def get_last_summary(customer_id: int) -> str | None:
+    with closing(connect()) as db:
+        row = db.execute(
+            "SELECT summary From sessions WHERE customer_id=? AND summary IS NOT NULL ORDER BY started_at DESC LIMIT 1",
+            (customer_id,),
+        ).fetchone()
+        return row["summary"] if row else None

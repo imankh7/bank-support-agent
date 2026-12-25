@@ -8,13 +8,18 @@ from bank_agent.tools import TOOLS, run_tool
 HANDOFF_NOTE = "Note: this customer needs a human advisor."
 
 
-def build_prompt(question: str, passages: list[dict], route: str) -> str:
+def build_prompt(
+    question: str, passages: list[dict], route: str, last_summary: str | None
+) -> str:
     context = "No relevant passages found."
     if passages:
         context = "\n\n".join(
             f"[{number}] {p['text']}" for number, p in enumerate(passages, start=1)
         )
-    prompt = f"<passages>\n{context}\n</passages>\n\nCustomer question: {question}"
+    prompt = f"<passages>\n{context}\n</passages>\n\n"
+    if last_summary:
+        prompt += f"<last_session>\n{last_summary}\n</last_session>\n\n"
+    prompt += f"Customer question: {question}"
     if route == "escalate":
         prompt += f"\n\n{HANDOFF_NOTE}"
     return prompt
@@ -34,11 +39,15 @@ def describe_cards(customer_id: int) -> str:
 
 
 def answer(
-    history: list[dict], question: str, customer_id: int, session_id: str
+    history: list[dict],
+    question: str,
+    customer_id: int,
+    session_id: str,
+    last_summary: str | None = None,
 ) -> tuple[str, dict]:
     route = choose_route(history, question)
     passages = [] if route == "direct" else find_passages(history, question)
-    prompt = build_prompt(question, passages, route)
+    prompt = build_prompt(question, passages, route, last_summary)
 
     if route == "escalate":
         prompt += f"\n{describe_cards(customer_id)}"

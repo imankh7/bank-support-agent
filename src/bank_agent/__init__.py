@@ -24,14 +24,30 @@ def choose_customer() -> int:
             return int(choice)
 
 
+def save_session_summary(session_id: str) -> None:
+    from bank_agent.database import get_messages, save_summary
+    from bank_agent.memory import summarize
+
+    messages = get_messages(session_id)
+    if not messages:
+        return
+    try:
+        save_summary(session_id, summarize(messages))
+    except Exception as error:
+        print(f"Could not save a summary: {error}")
+
+
 def run_chat() -> None:
     from bank_agent.answer import answer
+    from bank_agent.database import get_last_summary, save_message, start_session
 
     messages = []
     session_id = str(uuid4())
     print("Maple Ledger Bank assistant. Type quit to leave.")
     try:
         customer_id = choose_customer()
+        last_summary = get_last_summary(customer_id)
+        start_session(customer_id, session_id)
         while True:
             question = input("You: ").strip()
             if not question:
@@ -39,15 +55,15 @@ def run_chat() -> None:
             if question.lower() == "quit":
                 break
 
-            reply, sources = answer(messages, question, customer_id, session_id)
+            reply, sources = answer(messages, question, customer_id, session_id, last_summary)
             print_reply(reply, sources)
             messages.append(make_message("user", question))
             messages.append(make_message("assistant", reply))
-            
-
-
+            save_message(session_id, "user", question)
+            save_message(session_id, "assistant", reply)
     except (KeyboardInterrupt, EOFError):
         print()
+    save_session_summary(session_id)
     print("Goodbye!")
 
 
