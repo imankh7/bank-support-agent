@@ -7,13 +7,59 @@ MODEL_ID = "us.amazon.nova-2-lite-v1:0"
 client = boto3.client("bedrock-runtime", region_name=REGION)
 MAX_ROUNDS = 5
 
-def chat(messages:list[dict]) -> str:
+GUARDRAIL = {
+    "guardrailIdentifier": "iiempjk0fehj",
+    "guardrailVersion": "1",
+    "trace": "enabled",
+}
+
+
+def guardrail_reasons(trace: dict) -> list[str]:
+    assessments = list(trace.get("inputAssessment", {}).values())
+    for items in trace.get("outputAssessments", {}).values():
+        assessments += items
+    found = []
+    for a in assessments:
+        found += [t["name"] for t in a.get("topicPolicy", {}).get("topics", [])]
+        found += [f["type"] for f in a.get("contentPolicy", {}).get("filters", [])]
+        found += [p["type"] for p in a.get("sensitiveInformationPolicy", {}).get("piiEntities", [])]
+    return found
+
+
+def log_guardrail(response: dict) -> None:
+    if response["stopReason"] == "guardrail_intervened":
+        reasons = guardrail_reasons(response.get("trace", {}).get("guardrail", {}))
+        print(f"[Guardrail] stepped in: {', '.join(reasons)}")
+
+
+def check_grounding(passages: str, question: str, reply: str) -> dict:
+    response = client.apply_guardrail(
+        guardrailIdentifier=GUARDRAIL["guardrailIdentifier"],
+        guardrailVersion=GUARDRAIL["guardrailVersion"],
+        source="OUTPUT",
+        content=[
+            {"text": {"text": passages, "qualifiers": ["grounding_source"]}},
+            {"text": {"text": question, "qualifiers": ["query"]}},
+            {"text": {"text": reply, "qualifiers": ["guard_content"]}},
+        ],
+    )
+    scores = {
+        f["type"]: f["score"]
+        for a in response["assessments"]
+        for f in a.get("contextualGroundingPolicy", {}).get("filters", [])
+    }
+    print(f"[Guardrail] grounding {scores.get('GROUNDING', 0):.2f}, relevance {scores.get('RELEVANCE', 0):.2f}")
+    return scores
+
+
+def chat(messages: list[dict]) -> str:
     response = client.converse(
-        modelId= MODEL_ID,
+        modelId=MODEL_ID,
         messages=messages,
         system=[{"text": SYSTEM_PROMPT}],
-
+        guardrailConfig=GUARDRAIL,
     )
+    log_guardrail(response)
     return response["output"]["message"]["content"][0]["text"].strip()
 
 
@@ -25,7 +71,9 @@ def chat_with_tools(messages: list[dict], tools: dict, run) -> str:
             messages=messages,
             system=[{"text": SYSTEM_PROMPT}],
             toolConfig=tools,
+            guardrailConfig=GUARDRAIL,
         )
+        log_guardrail(response)
         message = response["output"]["message"]
         if response["stopReason"] != "tool_use":
             return "".join(block.get("text", "") for block in message["content"]).strip()

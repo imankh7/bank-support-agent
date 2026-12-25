@@ -1,6 +1,5 @@
-from bank_agent import make_message
 from bank_agent.database import get_cards
-from bank_agent.llm import chat, chat_with_tools
+from bank_agent.llm import chat, chat_with_tools, check_grounding
 from bank_agent.rag import search
 from bank_agent.router import choose_route
 from bank_agent.tools import TOOLS, run_tool
@@ -8,21 +7,29 @@ from bank_agent.tools import TOOLS, run_tool
 HANDOFF_NOTE = "Note: this customer needs a human advisor."
 
 
-def build_prompt(
-    question: str, passages: list[dict], route: str, last_summary: str | None
-) -> str:
-    context = "No relevant passages found."
-    if passages:
-        context = "\n\n".join(
-            f"[{number}] {p['text']}" for number, p in enumerate(passages, start=1)
-        )
-    prompt = f"<passages>\n{context}\n</passages>\n\n"
+def format_passages(passages: list[dict]) -> str:
+    if not passages:
+        return "No relevant passages found."
+    return "\n\n".join(f"[{number}] {p['text']}" for number, p in enumerate(passages, start=1))
+
+
+def build_prompt(passages_text: str, route: str, last_summary: str | None) -> str:
+    prompt = f"<passages>\n{passages_text}\n</passages>\n\n"
     if last_summary:
         prompt += f"<last_session>\n{last_summary}\n</last_session>\n\n"
-    prompt += f"Customer question: {question}"
     if route == "escalate":
-        prompt += f"\n\n{HANDOFF_NOTE}"
+        prompt += f"{HANDOFF_NOTE}\n\n"
     return prompt
+
+
+def build_message(context: str, question: str) -> dict:
+    return {
+        "role": "user",
+        "content": [
+            {"text": f"{context}Customer question: "},
+            {"guardContent": {"text": {"text": question, "qualifiers": ["guard_content"]}}},
+        ],
+    }
 
 
 def find_passages(history: list[dict], question: str) -> list[dict]:
@@ -47,18 +54,20 @@ def answer(
 ) -> tuple[str, dict]:
     route = choose_route(history, question)
     passages = [] if route == "direct" else find_passages(history, question)
-    prompt = build_prompt(question, passages, route, last_summary)
+    passages_text = format_passages(passages)
+    context = build_prompt(passages_text, route, last_summary)
 
     if route == "escalate":
-        prompt += f"\n{describe_cards(customer_id)}"
+        context += f"{describe_cards(customer_id)}\n\n"
 
         def run(name: str, inputs: dict) -> dict:
             return run_tool(name, inputs, customer_id, session_id)
 
-        reply = chat_with_tools(history + [make_message("user", prompt)], TOOLS, run)
+        reply = chat_with_tools(history + [build_message(context, question)], TOOLS, run)
     else:
-        reply = chat(history + [make_message("user", prompt)])
-
+        reply = chat(history + [build_message(context, question)])
+        if route == "retrieve" and passages:
+            check_grounding(passages_text, question, reply)
     sources = {
         p["url"]: p["title"]
         for number, p in enumerate(passages, start=1)
