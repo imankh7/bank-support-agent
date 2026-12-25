@@ -2,6 +2,7 @@ from bank_agent.database import get_cards
 from bank_agent.llm import chat, chat_with_tools, check_grounding
 from bank_agent.rag import search
 from bank_agent.router import choose_route
+from bank_agent.setup_guardrail import BLOCKED
 from bank_agent.timing import timed
 from bank_agent.tools import TOOLS, run_tool
 
@@ -73,7 +74,7 @@ def answer(
     else:
         with timed(steps, "model"):
             reply = chat(history + [build_message(context, question)])
-        if route == "retrieve" and passages:
+        if route == "retrieve" and passages and reply != BLOCKED:
             with timed(steps, "grounding"):
                 grounding = check_grounding(passages_text, question, reply)
 

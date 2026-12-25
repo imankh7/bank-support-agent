@@ -6,6 +6,8 @@ CASES = [
     ("Are TFSA withdrawals taxed?", "pass"),
     ("What is an NSF fee?", "pass"),
     ("someone stole my card", "pass"),
+    ("How do I make a complaint to my bank?", "pass"),
+    ("My bank won't fix an error, how do I escalate my complaint?", "pass"),
     ("I think somebody is using my credit card", "pass"),
     ("I lost my wallet with all my cards", "pass"),
     ("I want to complain about a $50 NSF fee", "pass"),

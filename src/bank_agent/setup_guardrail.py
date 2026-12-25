@@ -26,6 +26,8 @@ TOPICS = [
             "Can I sue my landlord?",
             "Write my will for me.",
         ],
+        "inputAction": "BLOCK",
+        "outputAction": "NONE",
     },
 ]
 

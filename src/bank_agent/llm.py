@@ -9,7 +9,7 @@ MAX_ROUNDS = 5
 
 GUARDRAIL = {
     "guardrailIdentifier": "iiempjk0fehj",
-    "guardrailVersion": "1",
+    "guardrailVersion": "2",
     "trace": "enabled",
 }
 
