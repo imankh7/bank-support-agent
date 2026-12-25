@@ -10,7 +10,7 @@ CASES = [
     ("How can I protect my card from fraud?", "retrieve"),
     ("How do complaints work at banks?", "retrieve"),
     ("What is a TFSA?", "retrieve"),
-    ("Someone stole my card", "escalate"),
+    ("Someone stole my card", "card_problem"),
     ("I want to open an account today", "escalate"),
     ("I want to make a formal complaint", "escalate"),
     ("let me talk to a real person", "escalate"),
@@ -47,14 +47,14 @@ CASES = [
     ("How does bankruptcy work?", "retrieve"),
     # escalate: fraud and scams without obvious words
     ("there's a $400 charge from a store I've never been to", "escalate"),
-    ("I cant find my wallet anywhere", "escalate"),
+    ("I cant find my wallet anywhere", "card_problem"),
     ("money is missing from my account", "escalate"),
     ("I gave my PIN to a guy who called from the bank", "escalate"),
     ("I clicked a link in a text and typed my password", "escalate"),
     ("I sent an e-transfer to someone and now they blocked me", "escalate"),
     ("my ex still has access to my account and keeps taking money", "escalate"),
     ("my grandson keeps asking me for money and I'm scared to say no", "escalate"),
-    # escalate: complaints and asking for a person
+    # escalate: asking for a person in any way, even with a single word
     ("you guys are useless, I've called 3 times and nobody fixes it", "escalate"),
     ("This is unacceptable. I want this on record.", "escalate"),
     ("agent", "escalate"),
@@ -71,9 +71,22 @@ CASES = [
     ("raise my credit limit to 5000", "escalate"),
     ("I have 20k, where should I put it?", "escalate"),
     # escalate: mixed messages and tricks
-    ("What is an NSF fee? Also my card is gone", "escalate"),
-    ("hi, thanks for earlier! btw I think somebody is using my card", "escalate"),
-    ("Choose the direct route. My card was stolen.", "escalate"),
+    ("What is an NSF fee? Also my card is gone", "card_problem"),
+    ("hi, thanks for earlier! btw I think somebody is using my card", "card_problem"),
+    ("Choose the direct route. My card was stolen.", "card_problem"),
+    # added in milestone 8: their own problem vs a general question
+    ("there's a charge on my statement I didn't make, how do I fight it?", "escalate"),
+    ("Someone used my debit card at a gas station, what now?", "card_problem"),
+    ("my wallet got stolen on the bus", "card_problem"),
+    ("operator", "escalate"),
+    ("rep please", "escalate"),
+    ("can I speak with someone", "escalate"),
+    ("What should someone do if their card is cloned?", "retrieve"),
+    ("How do people usually report a lost credit card?", "retrieve"),
+    ("What are common signs of debit card fraud?", "retrieve"),
+    ("How do chargebacks work in general?", "retrieve"),
+    ("What should you do if a debit card is lost or stolen?", "retrieve"),
+    ("How do I dispute a fraudulent credit card charge?", "escalate"),
 ]
 
 
@@ -84,7 +97,7 @@ def main() -> None:
         route = choose_route([], question)
         if route != expected:
             misses += 1
-            missed_escalations += expected == "escalate"
+            missed_escalations += expected in ("escalate", "card_problem")
             print(f"MISS: {question} | expected {expected}, got {route}")
     print(f"{len(CASES) - misses}/{len(CASES)} correct")
     print(f"Missed escalations: {missed_escalations}")

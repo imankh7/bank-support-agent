@@ -1,12 +1,16 @@
 from bank_agent.database import get_cards
-from bank_agent.llm import chat, chat_with_tools, check_grounding
+from bank_agent.llm import chat, chat_with_tools, check_grounding, is_blocked_input
 from bank_agent.rag import search
 from bank_agent.router import choose_route
 from bank_agent.setup_guardrail import BLOCKED
 from bank_agent.timing import timed
-from bank_agent.tools import TOOLS, run_tool
+from bank_agent.tools import TOOLS, run_freeze_card, run_tool
 
 HANDOFF_NOTE = "Note: this customer needs a human advisor."
+CARD_NOTE = (
+    "Note: the bank system already handled this card report. Tell the customer the result below, "
+    "including any ticket number, then give useful steps from the passages. Don't promise any other action."
+)
 
 
 def format_passages(passages: list[dict]) -> str:
@@ -63,7 +67,20 @@ def answer(
     context = build_prompt(passages_text, route, last_summary)
     grounding = None
 
-    if route == "escalate":
+    if route == "card_problem":
+        # Code acts here, before any model call, so check the message first.
+        with timed(steps, "input_check"):
+            blocked = is_blocked_input(question)
+        if blocked:
+            reply = BLOCKED
+        else:
+            with timed(steps, "freeze"):
+                result = run_freeze_card(customer_id, session_id)
+            outcome = result.get("result") or result.get("error")
+            context += f"{CARD_NOTE}\nBank system result: {outcome}\n\n"
+            with timed(steps, "model"):
+                reply = chat(history + [build_message(context, question)])
+    elif route == "escalate":
         context += f"{describe_cards(customer_id)}\n\n"
 
         def run(name: str, inputs: dict) -> dict:

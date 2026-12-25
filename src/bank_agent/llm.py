@@ -32,6 +32,21 @@ def log_guardrail(response: dict) -> None:
         print(f"[Guardrail] stepped in: {', '.join(reasons)}")
 
 
+def is_blocked_input(text: str) -> bool:
+    """Check a customer message with the guardrail before code acts on it."""
+    response = client.apply_guardrail(
+        guardrailIdentifier=GUARDRAIL["guardrailIdentifier"],
+        guardrailVersion=GUARDRAIL["guardrailVersion"],
+        source="INPUT",
+        content=[{"text": {"text": text}}],
+    )
+    if response["action"] != "GUARDRAIL_INTERVENED":
+        return False
+    reasons = guardrail_reasons({"inputAssessment": dict(enumerate(response["assessments"]))})
+    print(f"[Guardrail] stepped in: {', '.join(reasons)}")
+    return True
+
+
 def check_grounding(passages: str, question: str, reply: str) -> dict:
     response = client.apply_guardrail(
         guardrailIdentifier=GUARDRAIL["guardrailIdentifier"],
