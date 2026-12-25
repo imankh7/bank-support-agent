@@ -13,3 +13,5 @@ CLAUDE.md
 .chroma/
 data/guides/
 data/bank.db
+logs/
+eval/results/

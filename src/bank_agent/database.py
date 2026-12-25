@@ -1,3 +1,4 @@
+import os
 import sqlite3
 from contextlib import closing
 from datetime import datetime, timezone
@@ -5,7 +6,7 @@ from pathlib import Path
 
 from bank_agent.privacy import hide_private
 
-DB_PATH = Path("data/bank.db")
+DB_PATH = Path(os.environ.get("BANK_DB", "data/bank.db"))
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS customers (

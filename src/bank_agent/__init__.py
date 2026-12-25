@@ -39,7 +39,9 @@ def save_session_summary(session_id: str) -> None:
 
 def run_chat() -> None:
     from bank_agent.answer import answer
-    from bank_agent.database import get_last_summary, save_message, start_session
+    from bank_agent.database import (get_last_summary, save_message,
+                                     start_session)
+    from bank_agent.timing import log_latency
 
     messages = []
     session_id = str(uuid4())
@@ -55,7 +57,8 @@ def run_chat() -> None:
             if question.lower() == "quit":
                 break
 
-            reply, sources = answer(messages, question, customer_id, session_id, last_summary)
+            reply, sources, info = answer(messages, question, customer_id, session_id, last_summary)
+            log_latency(info)
             print_reply(reply, sources)
             messages.append(make_message("user", question))
             messages.append(make_message("assistant", reply))
@@ -75,5 +78,5 @@ def main() -> None:
     from bank_agent.answer import answer
 
     question = " ".join(sys.argv[1:])
-    print_reply(*answer([], question, choose_customer(), str(uuid4())))
-    
+    reply, sources, _ = answer([], question, choose_customer(), str(uuid4()))
+    print_reply(reply, sources)    

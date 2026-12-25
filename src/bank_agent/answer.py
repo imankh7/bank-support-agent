@@ -2,6 +2,7 @@ from bank_agent.database import get_cards
 from bank_agent.llm import chat, chat_with_tools, check_grounding
 from bank_agent.rag import search
 from bank_agent.router import choose_route
+from bank_agent.timing import timed
 from bank_agent.tools import TOOLS, run_tool
 
 HANDOFF_NOTE = "Note: this customer needs a human advisor."
@@ -51,11 +52,15 @@ def answer(
     customer_id: int,
     session_id: str,
     last_summary: str | None = None,
-) -> tuple[str, dict]:
-    route = choose_route(history, question)
-    passages = [] if route == "direct" else find_passages(history, question)
+) -> tuple[str, dict, dict]:
+    steps = {}
+    with timed(steps, "router"):
+        route = choose_route(history, question)
+    with timed(steps, "search"):
+        passages = [] if route == "direct" else find_passages(history, question)
     passages_text = format_passages(passages)
     context = build_prompt(passages_text, route, last_summary)
+    grounding = None
 
     if route == "escalate":
         context += f"{describe_cards(customer_id)}\n\n"
@@ -63,14 +68,19 @@ def answer(
         def run(name: str, inputs: dict) -> dict:
             return run_tool(name, inputs, customer_id, session_id)
 
-        reply = chat_with_tools(history + [build_message(context, question)], TOOLS, run)
+        with timed(steps, "model"):
+            reply = chat_with_tools(history + [build_message(context, question)], TOOLS, run)
     else:
-        reply = chat(history + [build_message(context, question)])
+        with timed(steps, "model"):
+            reply = chat(history + [build_message(context, question)])
         if route == "retrieve" and passages:
-            check_grounding(passages_text, question, reply)
+            with timed(steps, "grounding"):
+                grounding = check_grounding(passages_text, question, reply)
+
     sources = {
         p["url"]: p["title"]
         for number, p in enumerate(passages, start=1)
         if f"[{number}]" in reply
     }
-    return reply, sources
+    info = {"route": route, "steps": steps, "passages": passages, "grounding": grounding}
+    return reply, sources, info
