@@ -1,5 +1,7 @@
 # Maple Ledger Bank assistant
 
+[![CI](https://github.com/imankh7/bank-support-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/imankh7/bank-support-agent/actions/workflows/ci.yml)
+
 A customer support assistant for Maple Ledger Bank. The bank is made up and so is every customer and card in here. I built it to get my hands back on real code and learn how an LLM app works from start to end, not just the demo part.
 
 It runs on AWS Bedrock with Amazon Nova 2 Lite, Python 3.13, uv and boto3.
