@@ -1,7 +1,6 @@
 from bank_agent.router import choose_route
 
 CASES = [
-
     ("hello", "direct"),
     ("what's my name?", "direct"),
     ("write me a poem about hockey", "direct"),

@@ -16,7 +16,9 @@ CARD_NOTE = (
 def format_passages(passages: list[dict]) -> str:
     if not passages:
         return "No relevant passages found."
-    return "\n\n".join(f"[{number}] {p['text']}" for number, p in enumerate(passages, start=1))
+    return "\n\n".join(
+        f"[{number}] {p['text']}" for number, p in enumerate(passages, start=1)
+    )
 
 
 def build_prompt(passages_text: str, route: str, last_summary: str | None) -> str:
@@ -33,7 +35,11 @@ def build_message(context: str, question: str) -> dict:
         "role": "user",
         "content": [
             {"text": f"{context}Customer question: "},
-            {"guardContent": {"text": {"text": question, "qualifiers": ["guard_content"]}}},
+            {
+                "guardContent": {
+                    "text": {"text": question, "qualifiers": ["guard_content"]}
+                }
+            },
         ],
     }
 
@@ -41,7 +47,7 @@ def build_message(context: str, question: str) -> dict:
 def needs_search(route: str, question: str) -> bool:
     if route == "direct":
         return False
-    if route == "escalate" and len(question.split()) <= 2:
+    if route == "escalate" and len(question.split()) <= 2:  # noqa: SIM103
         return False
     return True
 
@@ -55,7 +61,10 @@ def find_passages(history: list[dict], question: str) -> list[dict]:
 
 
 def describe_cards(customer_id: int) -> str:
-    cards = [f"{c['type']} ending in {c['last4']} ({c['status']})" for c in get_cards(customer_id)]
+    cards = [
+        f"{c['type']} ending in {c['last4']} ({c['status']})"
+        for c in get_cards(customer_id)
+    ]
     return "Customer's cards: " + ", ".join(cards)
 
 
@@ -71,7 +80,9 @@ def answer(
     with timed(steps, "router"):
         route = choose_route(history, question)
     with timed(steps, "search"):
-        passages = find_passages(history, question) if needs_search(route, question) else []
+        passages = (
+            find_passages(history, question) if needs_search(route, question) else []
+        )
     passages_text = format_passages(passages)
     context = build_prompt(passages_text, route, last_summary)
     grounding = None
@@ -100,7 +111,10 @@ def answer(
 
         with timed(steps, "model"):
             reply = chat_with_tools(
-                history + [build_message(context, question)], TOOLS, run, force_first=True
+                history + [build_message(context, question)],
+                TOOLS,
+                run,
+                force_first=True,
             )
     else:
         with timed(steps, "model"):
@@ -114,5 +128,10 @@ def answer(
         for number, p in enumerate(passages, start=1)
         if f"[{number}]" in reply
     }
-    info = {"route": route, "steps": steps, "passages": passages, "grounding": grounding}
+    info = {
+        "route": route,
+        "steps": steps,
+        "passages": passages,
+        "grounding": grounding,
+    }
     return reply, sources, info

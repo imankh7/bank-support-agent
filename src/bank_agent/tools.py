@@ -38,7 +38,6 @@ TOOLS = {
                     "Freeze a card that is lost, stolen or used by someone else. "
                     "The app shows the customer their cards, and they choose which one to freeze or cancel."
                     "A fraud ticket is opened automatically, so don't create another ticket for the same card."
-
                 ),
                 "inputSchema": {"json": {"type": "object", "properties": {}}},
             }
@@ -67,7 +66,10 @@ def run_freeze_card(customer_id: int, session_id: str) -> dict:
     card = choose_card(active)
     if card is None:
         number = create_ticket(
-            customer_id, session_id, "fraud", "Customer reported a lost or stolen card but chose not to freeze it."
+            customer_id,
+            session_id,
+            "fraud",
+            "Customer reported a lost or stolen card but chose not to freeze it.",
         )
         print(f"[Bank system] Ticket {number} created.")
         return {
@@ -78,7 +80,9 @@ def run_freeze_card(customer_id: int, session_id: str) -> dict:
         return {"error": "The card could not be frozen."}
     name = f"{card['type'].capitalize()} card ending in {card['last4']}"
     print(f"[Bank system] {name} frozen.")
-    number = create_ticket(customer_id, session_id, "fraud", f"{name} reported lost or stolen and frozen.")
+    number = create_ticket(
+        customer_id, session_id, "fraud", f"{name} reported lost or stolen and frozen."
+    )
     print(f"[Bank system] Ticket {number} created.")
     return {
         "result": f"The {name.lower()} is now frozen. Fraud ticket {number} was opened for a human advisor.",

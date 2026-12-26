@@ -29,4 +29,5 @@ dev = [
     "langchain-aws>=1.10.2",
     "pytest>=9.2.0",
     "ragas>=0.4.4,<0.5",
+    "ruff>=0.17.8",
 ]

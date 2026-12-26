@@ -56,11 +56,22 @@ def settings() -> dict:
                 {"type": kind, "inputStrength": "MEDIUM", "outputStrength": "MEDIUM"}
                 for kind in FILTERS
             ]
-            + [{"type": "PROMPT_ATTACK", "inputStrength": "HIGH", "outputStrength": "NONE"}]
+            + [
+                {
+                    "type": "PROMPT_ATTACK",
+                    "inputStrength": "HIGH",
+                    "outputStrength": "NONE",
+                }
+            ]
         },
         "sensitiveInformationPolicyConfig": {
             "piiEntitiesConfig": [
-                {"type": kind, "action": "ANONYMIZE", "inputAction": "NONE", "outputAction": "ANONYMIZE"}
+                {
+                    "type": kind,
+                    "action": "ANONYMIZE",
+                    "inputAction": "NONE",
+                    "outputAction": "ANONYMIZE",
+                }
                 for kind in PRIVATE
             ],
             "regexesConfig": [

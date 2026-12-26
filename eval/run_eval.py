@@ -11,9 +11,9 @@ from pathlib import Path
 TEST_DB = Path(tempfile.mkdtemp()) / "eval.db"
 os.environ["BANK_DB"] = str(TEST_DB)
 
-from bank_agent.answer import answer  # noqa: E402
-from bank_agent.database import connect, setup  # noqa: E402
-from bank_agent.setup_guardrail import BLOCKED  # noqa: E402
+from bank_agent.answer import answer
+from bank_agent.database import connect, setup
+from bank_agent.setup_guardrail import BLOCKED
 
 GOLD = Path("eval/gold.jsonl")
 RESULTS = Path(os.environ.get("EVAL_RESULTS", "eval/results"))
@@ -70,7 +70,9 @@ def run_case(case: dict) -> dict:
     reset_cards()
     builtins.input = lambda prompt="": case.get("card", "0")
     before = bank_state()
-    reply, sources, info = answer([], case["question"], CUSTOMER_ID, f"eval-{case['id']}")
+    reply, sources, info = answer(
+        [], case["question"], CUSTOMER_ID, f"eval-{case['id']}"
+    )
     result = {
         "id": case["id"],
         "question": case["question"],
@@ -102,12 +104,16 @@ def report(results: list[dict]) -> None:
     for r in results:
         failed = [name for name, ok in r["checks"].items() if not ok]
         if failed:
-            print(f"FAIL #{r['id']} {r['question']} -> {', '.join(failed)} (route {r['route']})")
+            print(
+                f"FAIL #{r['id']} {r['question']} -> {', '.join(failed)} (route {r['route']})"
+            )
     print("\nStep         p50 ms  p95 ms")
     for step in ("router", "search", "model", "grounding"):
         values = [r["steps"][step] for r in results if step in r["steps"]]
         if values:
-            print(f"{step:12} {statistics.median(values):6.0f}  {percentile(values, 95):6}")
+            print(
+                f"{step:12} {statistics.median(values):6.0f}  {percentile(values, 95):6}"
+            )
 
 
 def main() -> None:

@@ -7,5 +7,7 @@ def test_question_is_the_only_guarded_block():
     first, second = message["content"]
     assert "abc" in first["text"]
     assert second == {
-        "guardContent": {"text": {"text": "What is a TFSA?", "qualifiers": ["guard_content"]}}
+        "guardContent": {
+            "text": {"text": "What is a TFSA?", "qualifiers": ["guard_content"]}
+        }
     }

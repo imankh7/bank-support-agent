@@ -96,10 +96,14 @@ def save(path: str, main: BeautifulSoup) -> bool:
     if len(text.split()) < MIN_WORDS:
         return False
     if path.startswith(FCAC):
-        name = path.removeprefix(FCAC).removesuffix(".html").strip("/").replace("/", "--")
+        name = (
+            path.removeprefix(FCAC).removesuffix(".html").strip("/").replace("/", "--")
+        )
     else:
         name = "cra-tfsa"
-    (OUT / f"{name}.md").write_text(f"{title}\n{SITE}{path}\n\n{text}\n", encoding="utf-8")
+    (OUT / f"{name}.md").write_text(
+        f"{title}\n{SITE}{path}\n\n{text}\n", encoding="utf-8"
+    )
     return True
 
 

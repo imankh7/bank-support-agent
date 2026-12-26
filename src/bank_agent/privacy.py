@@ -1,7 +1,7 @@
 import re
 
 HIDDEN = "[hidden]"
-PRIVATE_WORDS = ["pin","cvv","password","otp","code","passcode","cvc"]
+PRIVATE_WORDS = ["pin", "cvv", "password", "otp", "code", "passcode", "cvc"]
 
 LONG_NUMBER = re.compile(r"(?<![$\d])\d(?:[ -]?\d){5,}")
 NUMBER_AFTER_WORD = re.compile(

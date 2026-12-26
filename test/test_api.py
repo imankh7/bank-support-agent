@@ -15,10 +15,23 @@ def calls(tmp_path, monkeypatch):
     monkeypatch.setattr(memory, "summarize", lambda messages: "Asked about TFSAs.")
     recorded = []
 
-    def fake_answer(history, question, customer_id, session_id, last_summary=None, card_menu=True):
-        recorded.append(dict(history=history, question=question, customer_id=customer_id, card_menu=card_menu))
+    def fake_answer(
+        history, question, customer_id, session_id, last_summary=None, card_menu=True
+    ):
+        recorded.append(
+            {
+                "history": history,
+                "question": question,
+                "customer_id": customer_id,
+                "card_menu": card_menu,
+            }
+        )
         info = {"route": "retrieve", "steps": {}, "passages": [], "grounding": None}
-        return "A TFSA is a savings account [1].", {"https://example.ca/tfsa": "What is a TFSA"}, info
+        return (
+            "A TFSA is a savings account [1].",
+            {"https://example.ca/tfsa": "What is a TFSA"},
+            info,
+        )
 
     monkeypatch.setattr(api, "answer", fake_answer)
     return recorded
@@ -48,23 +61,42 @@ def test_chat_page_is_served(client):
 
 def test_missing_or_wrong_key_is_refused(client):
     assert client.post("/sessions", json={"customer_id": 1}).status_code == 401
-    assert client.post("/sessions", json={"customer_id": 1}, headers={"X-API-Key": "nope"}).status_code == 401
+    assert (
+        client.post(
+            "/sessions", json={"customer_id": 1}, headers={"X-API-Key": "nope"}
+        ).status_code
+        == 401
+    )
 
 
 def test_unknown_customer_and_session(client):
-    assert client.post("/sessions", json={"customer_id": 9}, headers=KEY).status_code == 404
-    assert client.post("/sessions/nope/messages", json={"text": "hi"}, headers=KEY).status_code == 404
+    assert (
+        client.post("/sessions", json={"customer_id": 9}, headers=KEY).status_code
+        == 404
+    )
+    assert (
+        client.post(
+            "/sessions/nope/messages", json={"text": "hi"}, headers=KEY
+        ).status_code
+        == 404
+    )
 
 
 def test_chat_is_saved_and_never_uses_the_card_menu(client, calls):
     session_id = new_chat(client, customer_id=2)
-    first = client.post(f"/sessions/{session_id}/messages", json={"text": "What is a TFSA?"}, headers=KEY)
+    first = client.post(
+        f"/sessions/{session_id}/messages",
+        json={"text": "What is a TFSA?"},
+        headers=KEY,
+    )
     assert first.json() == {
         "reply": "A TFSA is a savings account [1].",
         "sources": [{"title": "What is a TFSA", "url": "https://example.ca/tfsa"}],
         "route": "retrieve",
     }
-    client.post(f"/sessions/{session_id}/messages", json={"text": "thanks"}, headers=KEY)
+    client.post(
+        f"/sessions/{session_id}/messages", json={"text": "thanks"}, headers=KEY
+    )
     assert [c["card_menu"] for c in calls] == [False, False]
     assert calls[1]["customer_id"] == 2
     assert len(calls[1]["history"]) == 2
@@ -73,15 +105,26 @@ def test_chat_is_saved_and_never_uses_the_card_menu(client, calls):
 
 def test_empty_message_is_rejected(client):
     session_id = new_chat(client)
-    assert client.post(f"/sessions/{session_id}/messages", json={"text": ""}, headers=KEY).status_code == 422
+    assert (
+        client.post(
+            f"/sessions/{session_id}/messages", json={"text": ""}, headers=KEY
+        ).status_code
+        == 422
+    )
 
 
 def test_ending_a_chat_saves_the_summary_and_closes_it(client):
     session_id = new_chat(client)
-    client.post(f"/sessions/{session_id}/messages", json={"text": "What is a TFSA?"}, headers=KEY)
+    client.post(
+        f"/sessions/{session_id}/messages",
+        json={"text": "What is a TFSA?"},
+        headers=KEY,
+    )
     ended = client.post(f"/sessions/{session_id}/end", headers=KEY)
     assert ended.json() == {"summary": "Asked about TFSAs."}
-    again = client.post(f"/sessions/{session_id}/messages", json={"text": "hi"}, headers=KEY)
+    again = client.post(
+        f"/sessions/{session_id}/messages", json={"text": "hi"}, headers=KEY
+    )
     assert again.status_code == 409
 
 
@@ -91,6 +134,8 @@ def test_bedrock_failure_gives_a_clear_error(client, monkeypatch):
 
     monkeypatch.setattr(api, "answer", broken)
     session_id = new_chat(client)
-    response = client.post(f"/sessions/{session_id}/messages", json={"text": "hi"}, headers=KEY)
+    response = client.post(
+        f"/sessions/{session_id}/messages", json={"text": "hi"}, headers=KEY
+    )
     assert response.status_code == 502
     assert database.get_messages(session_id) == []

@@ -20,10 +20,10 @@ def split_section(text: str) -> list[str]:
     pieces = []
     current = []
     for paragraph in paragraphs:
-        words = len(" ".join(current+[paragraph]).split())
+        words = len(" ".join(current + [paragraph]).split())
         if current and words > MAX_WORDS:
             pieces.append("\n\n".join(current))
-            current=current[-1:]
+            current = current[-1:]
         current.append(paragraph)
     pieces.append("\n\n".join(current))
     return pieces
@@ -44,6 +44,7 @@ def embed(text: str) -> list[float]:
     response = client.invoke_model(modelId=EMBED_MODEL_ID, body=body)
     return json.loads(response["body"].read())["embedding"]
 
+
 def get_collection(fresh: bool = False):
     database = chromadb.PersistentClient(path=".chroma")
     if fresh and "guides" in [c.name for c in database.list_collections()]:
@@ -54,9 +55,12 @@ def get_collection(fresh: bool = False):
         configuration={"hnsw": {"space": "cosine"}},
     )
 
+
 def search(question: str, k: int = 3) -> list[dict]:
     results = get_collection().query(query_embeddings=[embed(question)], n_results=k)
-    rows = zip(results["documents"][0], results["metadatas"][0], results["distances"][0])
+    rows = zip(
+        results["documents"][0], results["metadatas"][0], results["distances"][0]
+    )
     passages = []
     for text, metadata, distance in rows:
         if distance > MAX_DISTANCE:

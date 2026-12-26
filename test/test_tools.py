@@ -41,7 +41,9 @@ def test_cannot_freeze_another_customers_card():
 
 def test_model_cannot_choose_the_customer(monkeypatch):
     type_answers(monkeypatch, "1")
-    tools.run_tool("freeze_card", {"customer_id": PRIYA, "last4": "7730"}, SAM, "session")
+    tools.run_tool(
+        "freeze_card", {"customer_id": PRIYA, "last4": "7730"}, SAM, "session"
+    )
     assert statuses(SAM) == {"4821": "frozen"}
     assert statuses(PRIYA) == {"7730": "active", "1159": "active"}
 
@@ -52,9 +54,15 @@ def test_ticket_with_unknown_category_is_refused():
     )
     assert "error" in result
 
+
 def tickets():
     with closing(database.connect()) as db:
-        return [tuple(row) for row in db.execute("SELECT customer_id, category, session_id FROM tickets")]
+        return [
+            tuple(row)
+            for row in db.execute(
+                "SELECT customer_id, category, session_id FROM tickets"
+            )
+        ]
 
 
 def test_freeze_opens_a_fraud_ticket(monkeypatch):

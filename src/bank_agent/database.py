@@ -1,7 +1,7 @@
 import os
 import sqlite3
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from bank_agent.privacy import hide_private
@@ -79,8 +79,10 @@ def get_cards(customer_id: int) -> list[dict]:
         return [dict(row) for row in rows]
 
 
-def create_ticket(customer_id: int, session_id: str, category: str, summary: str) -> int:
-    created_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+def create_ticket(
+    customer_id: int, session_id: str, category: str, summary: str
+) -> int:
+    created_at = datetime.now(UTC).isoformat(timespec="seconds")
     with closing(connect()) as db, db:
         cursor = db.execute(
             "INSERT INTO tickets (customer_id, session_id, category, summary, created_at) "
@@ -98,8 +100,9 @@ def freeze_card(customer_id: int, last4: str) -> bool:
         )
         return cursor.rowcount == 1
 
+
 def now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def start_session(customer_id: int, session_id: str) -> None:

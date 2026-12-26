@@ -1,7 +1,7 @@
 import json
 import time
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 LOG_FILE = Path("logs/latency.jsonl")
@@ -14,13 +14,12 @@ def timed(steps: dict, name: str):
         yield
     finally:
         steps[name] = round((time.perf_counter() - start) * 1000)
-    
 
 
 def log_latency(info: dict) -> None:
     LOG_FILE.parent.mkdir(exist_ok=True)
     line = {
-        "time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "time": datetime.now(UTC).isoformat(timespec="seconds"),
         "route": info["route"],
         "steps": info["steps"],
         "total_ms": sum(info["steps"].values()),

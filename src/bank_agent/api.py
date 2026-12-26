@@ -120,7 +120,9 @@ def send_message(session_id: str, body: MessageIn) -> MessageOut:
         )
     except (BotoCoreError, ClientError) as error:
         print(f"[API] Bedrock call failed: {error}")
-        raise HTTPException(502, "The assistant isn't available right now. Please try again.")
+        raise HTTPException(
+            502, "The assistant isn't available right now. Please try again."
+        )
     log_latency(info)
     save_message(session_id, "user", question)
     save_message(session_id, "assistant", reply)

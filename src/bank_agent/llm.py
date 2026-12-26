@@ -22,7 +22,10 @@ def guardrail_reasons(trace: dict) -> list[str]:
     for a in assessments:
         found += [t["name"] for t in a.get("topicPolicy", {}).get("topics", [])]
         found += [f["type"] for f in a.get("contentPolicy", {}).get("filters", [])]
-        found += [p["type"] for p in a.get("sensitiveInformationPolicy", {}).get("piiEntities", [])]
+        found += [
+            p["type"]
+            for p in a.get("sensitiveInformationPolicy", {}).get("piiEntities", [])
+        ]
     return found
 
 
@@ -41,7 +44,9 @@ def is_blocked_input(text: str) -> bool:
     )
     if response["action"] != "GUARDRAIL_INTERVENED":
         return False
-    reasons = guardrail_reasons({"inputAssessment": dict(enumerate(response["assessments"]))})
+    reasons = guardrail_reasons(
+        {"inputAssessment": dict(enumerate(response["assessments"]))}
+    )
     print(f"[Guardrail] stepped in: {', '.join(reasons)}")
     return True
 
@@ -62,7 +67,9 @@ def check_grounding(passages: str, question: str, reply: str) -> dict:
         for a in response["assessments"]
         for f in a.get("contextualGroundingPolicy", {}).get("filters", [])
     }
-    print(f"[Guardrail] grounding {scores.get('GROUNDING', 0):.2f}, relevance {scores.get('RELEVANCE', 0):.2f}")
+    print(
+        f"[Guardrail] grounding {scores.get('GROUNDING', 0):.2f}, relevance {scores.get('RELEVANCE', 0):.2f}"
+    )
     return scores
 
 
@@ -77,7 +84,9 @@ def chat(messages: list[dict]) -> str:
     return response["output"]["message"]["content"][0]["text"].strip()
 
 
-def chat_with_tools(messages: list[dict], tools: dict, run, force_first: bool = False) -> str:
+def chat_with_tools(
+    messages: list[dict], tools: dict, run, force_first: bool = False
+) -> str:
     messages = list(messages)
     for round_number in range(MAX_ROUNDS):
         config = tools
@@ -94,7 +103,9 @@ def chat_with_tools(messages: list[dict], tools: dict, run, force_first: bool = 
         log_guardrail(response)
         message = response["output"]["message"]
         if response["stopReason"] != "tool_use":
-            return "".join(block.get("text", "") for block in message["content"]).strip()
+            return "".join(
+                block.get("text", "") for block in message["content"]
+            ).strip()
 
         messages.append(message)
         results = []
