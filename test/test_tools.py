@@ -70,3 +70,10 @@ def test_zero_still_opens_a_fraud_ticket(monkeypatch):
     assert statuses(SAM) == {"4821": "active"}
     assert result["ticket_number"] == 1
     assert tickets() == [(SAM, "fraud", "session")]
+
+
+def test_report_card_problem_opens_ticket_and_freezes_nothing():
+    result = tools.report_card_problem(SAM, "session")
+    assert result["ticket_number"] == 1
+    assert statuses(SAM) == {"4821": "active"}
+    assert tickets() == [(SAM, "fraud", "session")]

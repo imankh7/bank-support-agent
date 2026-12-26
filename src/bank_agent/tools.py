@@ -85,6 +85,22 @@ def run_freeze_card(customer_id: int, session_id: str) -> dict:
         "ticket_number": number,
     }
 
+
+def report_card_problem(customer_id: int, session_id: str) -> dict:
+    """For the web chat, which can't show the card menu: open a fraud ticket so an advisor freezes the card."""
+    number = create_ticket(
+        customer_id,
+        session_id,
+        "fraud",
+        "Customer reported a lost, stolen or misused card in the web chat. No card was frozen yet.",
+    )
+    print(f"[Bank system] Ticket {number} created.")
+    return {
+        "result": f"No card was frozen yet. Fraud ticket {number} was opened so an advisor can freeze the card and follow up.",
+        "ticket_number": number,
+    }
+
+
 def run_tool(name: str, inputs: dict, customer_id: int, session_id: str) -> dict:
     if name == "freeze_card":
         return run_freeze_card(customer_id, session_id)

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Maple Ledger Bank assistant (demo)</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 0 auto; padding: 1rem; color: #1d1d1f; }
+    header p { color: #666; margin-top: 0; }
+    .row { display: flex; gap: .5rem; margin-bottom: .75rem; flex-wrap: wrap; }
+    input, select, button { font: inherit; padding: .5rem .7rem; border: 1px solid #bbb; border-radius: 6px; }
+    button { background: #1f5f3f; color: white; border: none; cursor: pointer; }
+    button:disabled { background: #999; cursor: default; }
+    button.secondary { background: #e9e9ec; color: #1d1d1f; }
+    #log { border: 1px solid #ddd; border-radius: 8px; padding: .75rem; height: 55vh; overflow-y: auto; background: #fafafa; }
+    .msg { margin: .5rem 0; padding: .6rem .8rem; border-radius: 8px; white-space: pre-wrap; max-width: 85%; }
+    .user { background: #1f5f3f; color: white; margin-left: auto; }
+    .assistant { background: white; border: 1px solid #ddd; }
+    .system { color: #666; font-size: .9rem; text-align: center; max-width: 100%; }
+    .error { color: #a40000; }
+    .sources { font-size: .85rem; margin-top: .4rem; }
+    #question { flex: 1; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Maple Ledger Bank assistant</h1>
+    <p>Demo only. Maple Ledger is a fictional bank and every customer here is made up.</p>
+  </header>
+
+  <div class="row">
+    <input id="key" type="password" placeholder="API key" autocomplete="off">
+    <select id="customer">
+      <option value="1">1. Sam Tremblay</option>
+      <option value="2">2. Priya Nair</option>
+      <option value="3">3. Leo Martin</option>
+    </select>
+    <button id="start">Start chat</button>
+    <button id="end" class="secondary" disabled>End chat</button>
+  </div>
+
+  <div id="log"></div>
+
+  <form id="form" class="row" style="margin-top:.75rem">
+    <input id="question" placeholder="Ask about cards, fees, TFSAs..." maxlength="2000" disabled>
+    <button id="send" disabled>Send</button>
+  </form>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let sessionId = null;
+
+    $("key").value = sessionStorage.getItem("apiKey") || "";
+
+    // Model replies are shown with textContent, never innerHTML, so a reply
+    // can't inject HTML or scripts into the page.
+    function add(text, kind) {
+      const div = document.createElement("div");
+      div.className = `msg ${kind}`;
+      div.textContent = text;
+      $("log").appendChild(div);
+      $("log").scrollTop = $("log").scrollHeight;
+      return div;
+    }
+
+    function addSources(div, sources) {
+      if (!sources.length) return;
+      const box = document.createElement("div");
+      box.className = "sources";
+      sources.forEach((s, i) => {
+        if (!s.url.startsWith("https://")) return;
+        const link = document.createElement("a");
+        link.href = s.url;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.textContent = `Source: ${s.title}`;
+        box.appendChild(link);
+        if (i < sources.length - 1) box.appendChild(document.createElement("br"));
+      });
+      div.appendChild(box);
+    }
+
+    async function call(path, body) {
+      sessionStorage.setItem("apiKey", $("key").value);
+      const response = await fetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-API-Key": $("key").value },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || `Error ${response.status}`);
+      return data;
+    }
+
+    function chatOpen(open) {
+      $("question").disabled = !open;
+      $("send").disabled = !open;
+      $("end").disabled = !open;
+      $("start").disabled = open;
+      $("customer").disabled = open;
+      if (open) $("question").focus();
+    }
+
+    $("start").onclick = async () => {
+      try {
+        const data = await call("/sessions", { customer_id: Number($("customer").value) });
+        sessionId = data.session_id;
+        $("log").innerHTML = "";
+        add(`Logged in as ${data.customer_name}.`, "system");
+        chatOpen(true);
+      } catch (error) {
+        add(error.message, "system error");
+      }
+    };
+
+    $("form").onsubmit = async (event) => {
+      event.preventDefault();
+      const text = $("question").value.trim();
+      if (!text) return;
+      $("question").value = "";
+      add(text, "user");
+      const waiting = add("Thinking...", "system");
+      $("send").disabled = true;
+      try {
+        const data = await call(`/sessions/${sessionId}/messages`, { text });
+        waiting.remove();
+        addSources(add(data.reply, "assistant"), data.sources);
+      } catch (error) {
+        waiting.className = "msg system error";
+        waiting.textContent = error.message;
+      }
+      $("send").disabled = false;
+      $("question").focus();
+    };
+
+    $("end").onclick = async () => {
+      try {
+        await call(`/sessions/${sessionId}/end`);
+        add("Chat ended. Your next chat will remember this one.", "system");
+      } catch (error) {
+        add(error.message, "system error");
+      }
+      sessionId = null;
+      chatOpen(false);
+    };
+  </script>
+</body>
+</html>

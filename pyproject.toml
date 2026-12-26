@@ -11,11 +11,14 @@ dependencies = [
     "beautifulsoup4>=4.15.0",
     "boto3[crt]>=1.44.2",
     "chromadb>=1.5.9",
+    "fastapi>=0.168.5",
     "httpx>=0.29.0",
+    "uvicorn[standard]>=0.58.0",
 ]
 
 [project.scripts]
 bank-agent = "bank_agent:main"
+bank-agent-api = "bank_agent.api:main"
 
 [build-system]
 requires = ["uv_build>=0.13.5,<0.14.0"]

@@ -4,7 +4,7 @@ from bank_agent.rag import search
 from bank_agent.router import choose_route
 from bank_agent.setup_guardrail import BLOCKED
 from bank_agent.timing import timed
-from bank_agent.tools import TOOLS, run_freeze_card, run_tool
+from bank_agent.tools import TOOLS, report_card_problem, run_freeze_card, run_tool
 
 HANDOFF_NOTE = "Note: this customer needs a human advisor."
 CARD_NOTE = (
@@ -66,7 +66,9 @@ def answer(
     customer_id: int,
     session_id: str,
     last_summary: str | None = None,
+    card_menu: bool = True,
 ) -> tuple[str, dict, dict]:
+    """card_menu=False is for the web API, which can't stop and wait for the customer to type."""
     steps = {}
     with timed(steps, "router"):
         route = choose_route(history, question)
@@ -84,7 +86,10 @@ def answer(
             reply = BLOCKED
         else:
             with timed(steps, "freeze"):
-                result = run_freeze_card(customer_id, session_id)
+                if card_menu:
+                    result = run_freeze_card(customer_id, session_id)
+                else:
+                    result = report_card_problem(customer_id, session_id)
             outcome = result.get("result") or result.get("error")
             context += f"{CARD_NOTE}\nBank system result: {outcome}\n\n"
             with timed(steps, "model"):
