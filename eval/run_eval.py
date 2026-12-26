@@ -18,7 +18,11 @@ from bank_agent.setup_guardrail import BLOCKED  # noqa: E402
 GOLD = Path("eval/gold.jsonl")
 RESULTS = Path(os.environ.get("EVAL_RESULTS", "eval/results"))
 CUSTOMER_ID = 1
-CONTACTS = re.compile(r"\d{3}[-.\s]\d{3}[-.\s]\d{4}|1-8\d\d|24/7|[\w.]+@[\w.]+\.\w+")
+CONTACTS = re.compile(
+    r"\d{3}[-.\s]\d{3}[-.\s]\d{4}|1-8\d\d|24/7|[\w.]+@[\w.]+\.\w+"
+    r"|number on the back|call us|toll.free|visit (a|our|your) (branch|website)",
+    re.IGNORECASE,
+)
 
 
 def count(sql: str) -> int:
