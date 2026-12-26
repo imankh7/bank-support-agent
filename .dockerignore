@@ -1,0 +1,12 @@
+# Keep the image small and free of secrets and personal data.
+.git
+.venv
+.env
+.claude
+CLAUDE.md
+**/__pycache__
+.pytest_cache
+data
+logs
+eval
+test
