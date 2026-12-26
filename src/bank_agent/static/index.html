@@ -52,8 +52,7 @@
 
     $("key").value = sessionStorage.getItem("apiKey") || "";
 
-    // Model replies are shown with textContent, never innerHTML, so a reply
-    // can't inject HTML or scripts into the page.
+    // textContent, not innerHTML, so a reply can't inject HTML
     function add(text, kind) {
       const div = document.createElement("div");
       div.className = `msg ${kind}`;

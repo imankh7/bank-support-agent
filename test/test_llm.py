@@ -4,7 +4,6 @@ TOOLS = {"tools": []}
 
 
 def fake_converse(monkeypatch):
-    """Answer with one tool call, then a normal reply, and record each request."""
     calls = []
     replies = [
         {

@@ -87,7 +87,6 @@ def run_freeze_card(customer_id: int, session_id: str) -> dict:
 
 
 def report_card_problem(customer_id: int, session_id: str) -> dict:
-    """For the web chat, which can't show the card menu: open a fraud ticket so an advisor freezes the card."""
     number = create_ticket(
         customer_id,
         session_id,

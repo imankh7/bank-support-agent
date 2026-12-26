@@ -9,7 +9,6 @@ KEY = {"X-API-Key": "test-key"}
 
 @pytest.fixture
 def calls(tmp_path, monkeypatch):
-    """A test database, a known key, and a fake answer() so no Bedrock calls are made."""
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
     monkeypatch.setenv("BANK_API_KEY", "test-key")
     monkeypatch.setattr(api, "log_latency", lambda info: None)
@@ -68,7 +67,7 @@ def test_chat_is_saved_and_never_uses_the_card_menu(client, calls):
     client.post(f"/sessions/{session_id}/messages", json={"text": "thanks"}, headers=KEY)
     assert [c["card_menu"] for c in calls] == [False, False]
     assert calls[1]["customer_id"] == 2
-    assert len(calls[1]["history"]) == 2  # the second turn sees the first, loaded from SQLite
+    assert len(calls[1]["history"]) == 2
     assert len(database.get_messages(session_id)) == 4
 
 

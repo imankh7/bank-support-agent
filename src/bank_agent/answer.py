@@ -39,7 +39,6 @@ def build_message(context: str, question: str) -> dict:
 
 
 def needs_search(route: str, question: str) -> bool:
-    # A one or two word handoff like "agent" is a bad search query: it found insurance agents.
     if route == "direct":
         return False
     if route == "escalate" and len(question.split()) <= 2:
@@ -68,7 +67,6 @@ def answer(
     last_summary: str | None = None,
     card_menu: bool = True,
 ) -> tuple[str, dict, dict]:
-    """card_menu=False is for the web API, which can't stop and wait for the customer to type."""
     steps = {}
     with timed(steps, "router"):
         route = choose_route(history, question)
@@ -79,7 +77,7 @@ def answer(
     grounding = None
 
     if route == "card_problem":
-        # Code acts here, before any model call, so check the message first.
+        # code acts before any model call here, so check the input first
         with timed(steps, "input_check"):
             blocked = is_blocked_input(question)
         if blocked:

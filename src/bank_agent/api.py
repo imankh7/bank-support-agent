@@ -1,9 +1,3 @@
-"""Web API for the Maple Ledger Bank assistant.
-
-Run with `uv run bank-agent-api`, then open http://localhost:8000.
-The server keeps nothing in memory: every request loads its chat from SQLite.
-"""
-
 import os
 import secrets
 from contextlib import asynccontextmanager
@@ -36,7 +30,7 @@ NAMES = dict(CUSTOMERS)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    setup()  # create the tables and test customers if they're missing
+    setup()
     yield
 
 
@@ -73,7 +67,6 @@ class EndOut(BaseModel):
 
 
 def check_key(key: str | None = Depends(api_key_header)) -> None:
-    """Every Bedrock call costs money, so only callers with the key may chat."""
     expected = os.environ.get("BANK_API_KEY")
     if not expected:
         raise HTTPException(503, "BANK_API_KEY is not set on the server.")
@@ -109,8 +102,7 @@ def create_session(body: NewSession) -> SessionOut:
     return SessionOut(session_id=session_id, customer_name=NAMES[body.customer_id])
 
 
-# `def`, not `async def`: boto3 calls block, and FastAPI runs plain `def`
-# endpoints in a thread pool, so one slow Bedrock call doesn't stop the server.
+# def, not async def: boto3 blocks, and FastAPI runs def endpoints in a thread pool
 @app.post("/sessions/{session_id}/messages", dependencies=[Depends(check_key)])
 def send_message(session_id: str, body: MessageIn) -> MessageOut:
     session = open_session(session_id)

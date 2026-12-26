@@ -13,7 +13,6 @@ def test_database(tmp_path, monkeypatch):
 
 
 def card_route(monkeypatch, blocked=False, choice="1"):
-    """Route to card_problem without calling Bedrock, and record what the model gets."""
     sent = []
     monkeypatch.setattr(answer, "choose_route", lambda history, question: "card_problem")
     monkeypatch.setattr(answer, "find_passages", lambda history, question: [])

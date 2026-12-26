@@ -111,7 +111,6 @@ def start_session(customer_id: int, session_id: str) -> None:
 
 
 def get_session(session_id: str) -> dict | None:
-    """The session's owner and summary. A summary means the chat has ended."""
     with closing(connect()) as db:
         row = db.execute(
             "SELECT id, customer_id, summary FROM sessions WHERE id = ?", (session_id,)

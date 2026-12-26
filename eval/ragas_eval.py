@@ -31,7 +31,7 @@ COLUMNS = {
 
 
 def finished(result) -> bool:
-    # Bedrock says "end_turn" where Ragas expects "stop".
+    # Bedrock says "end_turn" where Ragas expects "stop"
     return all(
         g.message.response_metadata.get("stopReason") == "end_turn"
         for generations in result.generations
@@ -46,9 +46,7 @@ def load_rows(path: Path) -> tuple[list[dict], list[dict]]:
             case = json.loads(line)
             gold[case["id"]] = case
     results = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
-    # Only retrieve-route answers: on other routes the reply reports tool results
-    # ("ticket #3 was opened") that aren't in the passages, so faithfulness would
-    # count true statements as made up.
+    # retrieve only: other routes report tool results that aren't in the passages
     kept = [
         r
         for r in results

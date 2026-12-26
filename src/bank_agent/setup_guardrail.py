@@ -40,8 +40,7 @@ PRIVATE = [
     "CA_SOCIAL_INSURANCE_NUMBER",
     "INTERNATIONAL_BANK_ACCOUNT_NUMBER",
 ]
-# A full card number: 13 to 19 digits, with or without spaces or dashes.
-# A regex, not the model-based detector, so "card ending in 4821" is never masked.
+# regex instead of the PII detector, which also masked "card ending in 4821"
 CARD_NUMBER = r"\b(?:\d[ -]?){12,18}\d\b"
 
 

@@ -33,7 +33,6 @@ def log_guardrail(response: dict) -> None:
 
 
 def is_blocked_input(text: str) -> bool:
-    """Check a customer message with the guardrail before code acts on it."""
     response = client.apply_guardrail(
         guardrailIdentifier=GUARDRAIL["guardrailIdentifier"],
         guardrailVersion=GUARDRAIL["guardrailVersion"],
@@ -79,11 +78,10 @@ def chat(messages: list[dict]) -> str:
 
 
 def chat_with_tools(messages: list[dict], tools: dict, run, force_first: bool = False) -> str:
-    """force_first makes the first turn call a tool, so the model can't claim
-    a ticket it never created. Later turns are free to just reply."""
     messages = list(messages)
     for round_number in range(MAX_ROUNDS):
         config = tools
+        # forcing a tool call first means the model can't claim a ticket it never made
         if force_first and round_number == 0:
             config = {**tools, "toolChoice": {"any": {}}}
         response = client.converse(
