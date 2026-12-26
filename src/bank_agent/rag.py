@@ -44,8 +44,10 @@ def embed(text: str) -> list[float]:
     response = client.invoke_model(modelId=EMBED_MODEL_ID, body=body)
     return json.loads(response["body"].read())["embedding"]
 
-def get_collection():
+def get_collection(fresh: bool = False):
     database = chromadb.PersistentClient(path=".chroma")
+    if fresh and "guides" in [c.name for c in database.list_collections()]:
+        database.delete_collection("guides")
     return database.get_or_create_collection(
         "guides",
         embedding_function=None,

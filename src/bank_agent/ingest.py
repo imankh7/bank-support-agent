@@ -19,7 +19,10 @@ def main() -> None:
     with ThreadPoolExecutor(max_workers=2) as pool:
         embeddings = list(pool.map(embed, documents))
 
-    collection = get_collection()
+    # Start from an empty collection, so chunks from pages that got shorter
+    # or were removed don't stay behind. Embeddings are already made, so a
+    # failure above leaves the old index untouched.
+    collection = get_collection(fresh=True)
     collection.upsert(
         ids=ids, documents=documents, metadatas=metadatas, embeddings=embeddings
     )
