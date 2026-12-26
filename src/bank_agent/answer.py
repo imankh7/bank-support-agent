@@ -38,6 +38,15 @@ def build_message(context: str, question: str) -> dict:
     }
 
 
+def needs_search(route: str, question: str) -> bool:
+    # A one or two word handoff like "agent" is a bad search query: it found insurance agents.
+    if route == "direct":
+        return False
+    if route == "escalate" and len(question.split()) <= 2:
+        return False
+    return True
+
+
 def find_passages(history: list[dict], question: str) -> list[dict]:
     passages = search(question)
     if not passages and history:
@@ -62,7 +71,7 @@ def answer(
     with timed(steps, "router"):
         route = choose_route(history, question)
     with timed(steps, "search"):
-        passages = [] if route == "direct" else find_passages(history, question)
+        passages = find_passages(history, question) if needs_search(route, question) else []
     passages_text = format_passages(passages)
     context = build_prompt(passages_text, route, last_summary)
     grounding = None
@@ -87,7 +96,9 @@ def answer(
             return run_tool(name, inputs, customer_id, session_id)
 
         with timed(steps, "model"):
-            reply = chat_with_tools(history + [build_message(context, question)], TOOLS, run)
+            reply = chat_with_tools(
+                history + [build_message(context, question)], TOOLS, run, force_first=True
+            )
     else:
         with timed(steps, "model"):
             reply = chat(history + [build_message(context, question)])

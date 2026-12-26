@@ -78,14 +78,19 @@ def chat(messages: list[dict]) -> str:
     return response["output"]["message"]["content"][0]["text"].strip()
 
 
-def chat_with_tools(messages: list[dict], tools: dict, run) -> str:
+def chat_with_tools(messages: list[dict], tools: dict, run, force_first: bool = False) -> str:
+    """force_first makes the first turn call a tool, so the model can't claim
+    a ticket it never created. Later turns are free to just reply."""
     messages = list(messages)
-    for _ in range(MAX_ROUNDS):
+    for round_number in range(MAX_ROUNDS):
+        config = tools
+        if force_first and round_number == 0:
+            config = {**tools, "toolChoice": {"any": {}}}
         response = client.converse(
             modelId=MODEL_ID,
             messages=messages,
             system=[{"text": SYSTEM_PROMPT}],
-            toolConfig=tools,
+            toolConfig=config,
             guardrailConfig=GUARDRAIL,
         )
         log_guardrail(response)
