@@ -4,7 +4,8 @@ import boto3
 import chromadb
 from botocore.config import Config
 
-REGION = "us-east-2"
+from bank_agent.config import REGION
+
 EMBED_MODEL_ID = "amazon.titan-embed-text-v2:0"
 client = boto3.client(
     "bedrock-runtime",

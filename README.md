@@ -41,11 +41,20 @@ uv run python -m bank_agent.download
 uv run python -m bank_agent.ingest
 ```
 
-Create the guardrail, then publish a version and put its ID and version in `src/bank_agent/llm.py`:
+Create the guardrail, then publish a version of it in the Bedrock console:
 
 ```bash
 uv run python -m bank_agent.setup_guardrail
 ```
+
+Settings come from environment variables, listed in `.env.example`. Copy `.env.example` to `.env`, put your guardrail ID and version in it, and pass it to any command with `--env-file .env`:
+
+```bash
+cp .env.example .env
+uv run --env-file .env bank-agent
+```
+
+For `docker run` the same flag works.
 
 ## Run it
 

@@ -1,6 +1,6 @@
 import boto3
 
-from bank_agent.llm import REGION
+from bank_agent.config import REGION
 
 NAME = "maple-ledger-support"
 BLOCKED = "Sorry, I can't help with that here. I can connect you with a Maple Ledger advisor if you'd like."

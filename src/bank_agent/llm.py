@@ -1,15 +1,15 @@
 import boto3
 
+from bank_agent.config import GUARDRAIL_ID, GUARDRAIL_VERSION, REGION
 from bank_agent.prompts import SYSTEM_PROMPT
 
-REGION = "us-east-2"
 MODEL_ID = "us.amazon.nova-2-lite-v1:0"
 client = boto3.client("bedrock-runtime", region_name=REGION)
 MAX_ROUNDS = 5
 
 GUARDRAIL = {
-    "guardrailIdentifier": "iiempjk0fehj",
-    "guardrailVersion": "3",
+    "guardrailIdentifier": GUARDRAIL_ID,
+    "guardrailVersion": GUARDRAIL_VERSION,
     "trace": "enabled",
 }
 

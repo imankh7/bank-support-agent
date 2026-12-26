@@ -18,7 +18,8 @@ from ragas.metrics import (
     ResponseRelevancy,
 )
 
-REGION = "us-east-2"
+from bank_agent.config import REGION
+
 JUDGE = "us.amazon.nova-pro-v1:0"
 GOLD = Path("eval/gold.jsonl")
 RESULTS = Path(os.environ.get("EVAL_RESULTS", "eval/results"))
