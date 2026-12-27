@@ -23,6 +23,8 @@ async def _call(name, arguments):
 
 def call(name, arguments):
     result = asyncio.run(_call(name, arguments))
+    if result.is_error:
+        return {"error": result.content[0].text}
     if result.structured_content is not None:
         return result.structured_content.get("result", result.structured_content)
     return json.loads(result.content[0].text)

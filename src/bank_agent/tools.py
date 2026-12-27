@@ -1,49 +1,4 @@
-from bank_agent.database import create_ticket, freeze_card, get_cards
-
-CATEGORIES = [
-    "fraud",
-    "complaint",
-    "financial_hardship",
-    "account_service",
-    "special_support",
-    "investment",
-    "other",
-]
-
-TOOLS = {
-    "tools": [
-        {
-            "toolSpec": {
-                "name": "create_support_ticket",
-                "description": "Create a ticket so a human advisor can follow up with the customer.",
-                "inputSchema": {
-                    "json": {
-                        "type": "object",
-                        "properties": {
-                            "category": {"type": "string", "enum": CATEGORIES},
-                            "summary": {
-                                "type": "string",
-                                "description": "One sentence describing what the customer needs.",
-                            },
-                        },
-                        "required": ["category", "summary"],
-                    }
-                },
-            }
-        },
-        {
-            "toolSpec": {
-                "name": "freeze_card",
-                "description": (
-                    "Freeze a card that is lost, stolen or used by someone else. "
-                    "The app shows the customer their cards, and they choose which one to freeze or cancel."
-                    "A fraud ticket is opened automatically, so don't create another ticket for the same card."
-                ),
-                "inputSchema": {"json": {"type": "object", "properties": {}}},
-            }
-        },
-    ]
-}
+from bank_agent.mcp_client import call_tool
 
 
 def choose_card(cards: list[dict]) -> dict | None:
@@ -59,60 +14,58 @@ def choose_card(cards: list[dict]) -> dict | None:
             return cards[int(choice) - 1]
 
 
+def open_fraud_ticket(customer_id: int, session_id: str, summary: str) -> dict:
+    return call_tool(
+        "create_support_ticket",
+        {
+            "customer_id": customer_id,
+            "session_id": session_id,
+            "category": "fraud",
+            "summary": summary,
+        },
+    )
+
+
 def run_freeze_card(customer_id: int, session_id: str) -> dict:
-    active = [card for card in get_cards(customer_id) if card["status"] == "active"]
+    cards = call_tool("get_cards", {"customer_id": customer_id})
+    active = [card for card in cards if card["status"] == "active"]
     if not active:
         return {"error": "This customer has no active cards to freeze."}
     card = choose_card(active)
     if card is None:
-        number = create_ticket(
+        ticket = open_fraud_ticket(
             customer_id,
             session_id,
-            "fraud",
             "Customer reported a lost or stolen card but chose not to freeze it.",
         )
+        if "error" in ticket:
+            return ticket
+        number = ticket["ticket_number"]
         print(f"[Bank system] Ticket {number} created.")
         return {
             "result": f"The customer chose not to freeze a card. Nothing was frozen. Fraud ticket {number} was opened so an advisor can follow up.",
             "ticket_number": number,
         }
-    if not freeze_card(customer_id, card["last4"]):
-        return {"error": "The card could not be frozen."}
-    name = f"{card['type'].capitalize()} card ending in {card['last4']}"
-    print(f"[Bank system] {name} frozen.")
-    number = create_ticket(
-        customer_id, session_id, "fraud", f"{name} reported lost or stolen and frozen."
+    result = call_tool(
+        "freeze_card",
+        {"customer_id": customer_id, "session_id": session_id, "last4": card["last4"]},
     )
-    print(f"[Bank system] Ticket {number} created.")
-    return {
-        "result": f"The {name.lower()} is now frozen. Fraud ticket {number} was opened for a human advisor.",
-        "ticket_number": number,
-    }
+    if "error" not in result:
+        print(f"[Bank system] {result['result']}")
+    return result
 
 
 def report_card_problem(customer_id: int, session_id: str) -> dict:
-    number = create_ticket(
+    ticket = open_fraud_ticket(
         customer_id,
         session_id,
-        "fraud",
         "Customer reported a lost, stolen or misused card in the web chat. No card was frozen yet.",
     )
+    if "error" in ticket:
+        return ticket
+    number = ticket["ticket_number"]
     print(f"[Bank system] Ticket {number} created.")
     return {
         "result": f"No card was frozen yet. Fraud ticket {number} was opened so an advisor can freeze the card and follow up.",
         "ticket_number": number,
     }
-
-
-def run_tool(name: str, inputs: dict, customer_id: int, session_id: str) -> dict:
-    if name == "freeze_card":
-        return run_freeze_card(customer_id, session_id)
-    if name == "create_support_ticket":
-        category = inputs.get("category")
-        summary = str(inputs.get("summary", "")).strip()
-        if category not in CATEGORIES or not summary:
-            return {"error": "A valid category and a summary are required."}
-        number = create_ticket(customer_id, session_id, category, summary)
-        print(f"[Bank system] Ticket {number} created.")
-        return {"ticket_number": number}
-    return {"error": f"Unknown tool: {name}"}

@@ -1,16 +1,26 @@
 import logging
 import sys
+from typing import Literal
 
 from mcp.server.mcpserver import MCPServer
 
 from bank_agent import database
-from bank_agent.tools import CATEGORIES
 
 # stdout carries the MCP messages, so logs go to stderr
-logging.basicConfig(stream=sys.stderr, level=logging.INFO)
+logging.basicConfig(stream=sys.stderr, level=logging.WARNING)
 log = logging.getLogger("bank_mcp")
 
 mcp = MCPServer("maple-ledger-bank")
+
+Category = Literal[
+    "fraud",
+    "complaint",
+    "financial_hardship",
+    "account_service",
+    "special_support",
+    "investment",
+    "other",
+]
 
 
 @mcp.tool()
@@ -21,17 +31,15 @@ def get_cards(customer_id: int) -> list[dict]:
 
 @mcp.tool()
 def create_support_ticket(
-    customer_id: int, session_id: str, category: str, summary: str
+    customer_id: int, session_id: str, category: Category, summary: str
 ) -> dict:
     """Create a ticket so a human advisor can follow up with the customer.
 
-    category is one of: fraud, complaint, financial_hardship, account_service,
-    special_support, investment, other. summary is one sentence describing
-    what the customer needs.
+    summary is one sentence describing what the customer needs.
     """
     summary = summary.strip()
-    if category not in CATEGORIES or not summary:
-        return {"error": "A valid category and a summary are required."}
+    if not summary:
+        return {"error": "A summary is required."}
     number = database.create_ticket(customer_id, session_id, category, summary)
     log.info("Ticket %s created", number)
     return {"result": f"Ticket {number} was created.", "ticket_number": number}
