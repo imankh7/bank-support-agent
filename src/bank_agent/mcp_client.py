@@ -7,6 +7,8 @@ from functools import cache
 from mcp.client import Client
 from mcp.client.stdio import StdioServerParameters
 
+from bank_agent.tracing import observe
+
 HIDDEN = ("customer_id", "session_id")
 
 
@@ -35,7 +37,13 @@ def list_tools() -> list:
 
 
 def call_tool(name: str, arguments: dict) -> dict | list:
-    result = asyncio.run(_call_tool(name, arguments))
+    with observe(name, as_type="tool", input=arguments) as observation:
+        output = read_result(asyncio.run(_call_tool(name, arguments)))
+        observation.update(output=output)
+    return output
+
+
+def read_result(result) -> dict | list:
     if result.is_error:
         return {"error": result.content[0].text}
     if result.structured_content is not None:

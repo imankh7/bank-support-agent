@@ -1,5 +1,5 @@
 from bank_agent import make_message
-from bank_agent.llm import MODEL_ID, client
+from bank_agent.llm import MODEL_ID, converse
 
 ROUTES = ["direct", "retrieve", "escalate", "card_problem"]
 
@@ -34,7 +34,8 @@ ROUTE_TOOL = {
 
 
 def choose_route(history: list[dict], question: str) -> str:
-    response = client.converse(
+    response = converse(
+        "route",
         modelId=MODEL_ID,
         system=[{"text": ROUTER_PROMPT}],
         messages=history[-2:] + [make_message("user", question)],

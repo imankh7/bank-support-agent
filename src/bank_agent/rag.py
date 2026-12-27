@@ -5,6 +5,7 @@ import chromadb
 from botocore.config import Config
 
 from bank_agent.config import REGION
+from bank_agent.tracing import observe
 
 EMBED_MODEL_ID = "amazon.titan-embed-text-v2:0"
 client = boto3.client(
@@ -42,8 +43,13 @@ def split_into_chunks(title: str, body: str) -> list[str]:
 
 def embed(text: str) -> list[float]:
     body = json.dumps({"inputText": text})
-    response = client.invoke_model(modelId=EMBED_MODEL_ID, body=body)
-    return json.loads(response["body"].read())["embedding"]
+    with observe(
+        "embed", as_type="embedding", model=EMBED_MODEL_ID, input=text
+    ) as observation:
+        response = client.invoke_model(modelId=EMBED_MODEL_ID, body=body)
+        result = json.loads(response["body"].read())
+        observation.update(usage_details={"input": result["inputTextTokenCount"]})
+    return result["embedding"]
 
 
 def get_collection(fresh: bool = False):

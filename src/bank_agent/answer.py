@@ -6,6 +6,7 @@ from bank_agent.router import choose_route
 from bank_agent.setup_guardrail import BLOCKED
 from bank_agent.timing import timed
 from bank_agent.tools import report_card_problem, run_freeze_card
+from bank_agent.tracing import trace
 
 MODEL_TOOLS = ["create_support_ticket"]
 HANDOFF_NOTE = "Note: this customer needs a human advisor."
@@ -77,6 +78,22 @@ def answer(
     session_id: str,
     last_summary: str | None = None,
     card_menu: bool = True,
+) -> tuple[str, dict, dict]:
+    with trace("answer", question, customer_id, session_id) as root:
+        reply, sources, info = answer_steps(
+            history, question, customer_id, session_id, last_summary, card_menu
+        )
+        root.update(output=reply, metadata={"route": info["route"]})
+    return reply, sources, info
+
+
+def answer_steps(
+    history: list[dict],
+    question: str,
+    customer_id: int,
+    session_id: str,
+    last_summary: str | None,
+    card_menu: bool,
 ) -> tuple[str, dict, dict]:
     steps = {}
     with timed(steps, "router"):

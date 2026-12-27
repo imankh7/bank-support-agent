@@ -14,6 +14,7 @@ os.environ["BANK_DB"] = str(TEST_DB)
 from bank_agent.answer import answer
 from bank_agent.database import connect, setup
 from bank_agent.setup_guardrail import BLOCKED
+from bank_agent.tracing import flush
 
 GOLD = Path("eval/gold.jsonl")
 RESULTS = Path(os.environ.get("EVAL_RESULTS", "eval/results"))
@@ -130,6 +131,7 @@ def main() -> None:
     path.write_text("".join(json.dumps(r) + "\n" for r in results))
     report(results)
     print(f"\nSaved {path}")
+    flush()
 
 
 if __name__ == "__main__":
