@@ -23,6 +23,7 @@ from bank_agent.database import (
     start_session,
 )
 from bank_agent.timing import log_latency
+from bank_agent.tracing import flush
 
 PAGE = Path(__file__).parent / "static" / "index.html"
 NAMES = dict(CUSTOMERS)
@@ -32,6 +33,7 @@ NAMES = dict(CUSTOMERS)
 async def lifespan(app: FastAPI):
     setup()
     yield
+    flush()
 
 
 app = FastAPI(title="Maple Ledger Bank assistant", lifespan=lifespan)

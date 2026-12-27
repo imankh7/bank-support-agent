@@ -1,6 +1,8 @@
 import sys
 from uuid import uuid4
 
+from bank_agent.tracing import flush
+
 
 def make_message(role: str, text: str) -> dict:
     return {"role": role, "content": [{"text": text}]}
@@ -70,6 +72,7 @@ def run_chat() -> None:
     except (KeyboardInterrupt, EOFError):
         print()
     save_session_summary(session_id)
+    flush()
     print("Goodbye!")
 
 
@@ -83,3 +86,4 @@ def main() -> None:
     question = " ".join(sys.argv[1:])
     reply, sources, _ = answer([], question, choose_customer(), str(uuid4()))
     print_reply(reply, sources)
+    flush()

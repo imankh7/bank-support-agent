@@ -1,11 +1,15 @@
+from bank_agent.cost import meter
 from bank_agent.database import get_cards
 from bank_agent.llm import chat, chat_with_tools, check_grounding, is_blocked_input
+from bank_agent.mcp_client import tool_config, tool_runner
 from bank_agent.rag import search
 from bank_agent.router import choose_route
 from bank_agent.setup_guardrail import BLOCKED
 from bank_agent.timing import timed
-from bank_agent.tools import TOOLS, report_card_problem, run_freeze_card, run_tool
+from bank_agent.tools import report_card_problem, run_freeze_card
+from bank_agent.tracing import trace
 
+MODEL_TOOLS = ["create_support_ticket"]
 HANDOFF_NOTE = "Note: this customer needs a human advisor."
 CARD_NOTE = (
     "Note: the bank system already handled this card report. Tell the customer the result below, "
@@ -76,6 +80,25 @@ def answer(
     last_summary: str | None = None,
     card_menu: bool = True,
 ) -> tuple[str, dict, dict]:
+    with trace("answer", question, customer_id, session_id) as root, meter() as spent:
+        reply, sources, info = answer_steps(
+            history, question, customer_id, session_id, last_summary, card_menu
+        )
+        info["cost"] = spent.total
+        root.update(
+            output=reply, metadata={"route": info["route"], "cost_usd": info["cost"]}
+        )
+    return reply, sources, info
+
+
+def answer_steps(
+    history: list[dict],
+    question: str,
+    customer_id: int,
+    session_id: str,
+    last_summary: str | None,
+    card_menu: bool,
+) -> tuple[str, dict, dict]:
     steps = {}
     with timed(steps, "router"):
         route = choose_route(history, question)
@@ -105,15 +128,13 @@ def answer(
                 reply = chat(history + [build_message(context, question)])
     elif route == "escalate":
         context += f"{describe_cards(customer_id)}\n\n"
-
-        def run(name: str, inputs: dict) -> dict:
-            return run_tool(name, inputs, customer_id, session_id)
-
+        with timed(steps, "tools"):
+            tools = tool_config(MODEL_TOOLS)
         with timed(steps, "model"):
             reply = chat_with_tools(
                 history + [build_message(context, question)],
-                TOOLS,
-                run,
+                tools,
+                tool_runner(MODEL_TOOLS, customer_id, session_id),
                 force_first=True,
             )
     else:

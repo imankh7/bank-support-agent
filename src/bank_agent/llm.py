@@ -1,7 +1,9 @@
 import boto3
 
 from bank_agent.config import GUARDRAIL_ID, GUARDRAIL_VERSION, REGION
+from bank_agent.cost import add, converse_guardrail_usage, guardrail_cost, token_cost
 from bank_agent.prompts import SYSTEM_PROMPT
+from bank_agent.tracing import observe
 
 MODEL_ID = "us.amazon.nova-2-lite-v1:0"
 client = boto3.client("bedrock-runtime", region_name=REGION)
@@ -12,6 +14,61 @@ GUARDRAIL = {
     "guardrailVersion": GUARDRAIL_VERSION,
     "trace": "enabled",
 }
+
+
+def converse(name: str, **kwargs) -> dict:
+    with observe(
+        name,
+        as_type="generation",
+        model=kwargs["modelId"],
+        input=kwargs["messages"],
+        model_parameters=kwargs.get("inferenceConfig"),
+    ) as generation:
+        response = client.converse(**kwargs)
+        usage = response.get("usage", {})
+        tokens = {
+            "input": usage.get("inputTokens", 0),
+            "output": usage.get("outputTokens", 0),
+        }
+        cost = token_cost(kwargs["modelId"], tokens)
+        # the guardrail inside Converse is billed too, in text units
+        guarded = converse_guardrail_usage(
+            response.get("trace", {}).get("guardrail", {})
+        )
+        cost["guardrail"] = guardrail_cost(guarded)
+        cost["total"] += cost["guardrail"]
+        add(cost["total"])
+        generation.update(
+            output=response["output"]["message"],
+            usage_details=tokens,
+            cost_details=cost,
+            metadata={
+                "stop_reason": response["stopReason"],
+                "guardrail_usage": guarded,
+            },
+        )
+    return response
+
+
+def apply_guardrail(name: str, **kwargs) -> dict:
+    # a generation, not a guardrail observation: Langfuse drops cost on the guardrail type
+    with observe(
+        name, as_type="generation", model="bedrock-guardrail", input=kwargs["content"]
+    ) as observation:
+        response = client.apply_guardrail(
+            guardrailIdentifier=GUARDRAIL["guardrailIdentifier"],
+            guardrailVersion=GUARDRAIL["guardrailVersion"],
+            **kwargs,
+        )
+        usage = response.get("usage", {})
+        cost = guardrail_cost(usage)
+        add(cost)
+        observation.update(
+            output=response["action"],
+            cost_details={"total": cost},
+            metadata={"usage": usage},
+        )
+    return response
 
 
 def guardrail_reasons(trace: dict) -> list[str]:
@@ -36,9 +93,8 @@ def log_guardrail(response: dict) -> None:
 
 
 def is_blocked_input(text: str) -> bool:
-    response = client.apply_guardrail(
-        guardrailIdentifier=GUARDRAIL["guardrailIdentifier"],
-        guardrailVersion=GUARDRAIL["guardrailVersion"],
+    response = apply_guardrail(
+        "input_guardrail",
         source="INPUT",
         content=[{"text": {"text": text}}],
     )
@@ -52,9 +108,8 @@ def is_blocked_input(text: str) -> bool:
 
 
 def check_grounding(passages: str, question: str, reply: str) -> dict:
-    response = client.apply_guardrail(
-        guardrailIdentifier=GUARDRAIL["guardrailIdentifier"],
-        guardrailVersion=GUARDRAIL["guardrailVersion"],
+    response = apply_guardrail(
+        "grounding_guardrail",
         source="OUTPUT",
         content=[
             {"text": {"text": passages, "qualifiers": ["grounding_source"]}},
@@ -74,7 +129,8 @@ def check_grounding(passages: str, question: str, reply: str) -> dict:
 
 
 def chat(messages: list[dict]) -> str:
-    response = client.converse(
+    response = converse(
+        "reply",
         modelId=MODEL_ID,
         messages=messages,
         system=[{"text": SYSTEM_PROMPT}],
@@ -93,7 +149,8 @@ def chat_with_tools(
         # forcing a tool call first means the model can't claim a ticket it never made
         if force_first and round_number == 0:
             config = {**tools, "toolChoice": {"any": {}}}
-        response = client.converse(
+        response = converse(
+            "reply_with_tools",
             modelId=MODEL_ID,
             messages=messages,
             system=[{"text": SYSTEM_PROMPT}],

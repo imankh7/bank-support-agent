@@ -14,6 +14,7 @@ os.environ["BANK_DB"] = str(TEST_DB)
 from bank_agent.answer import answer
 from bank_agent.database import connect, setup
 from bank_agent.setup_guardrail import BLOCKED
+from bank_agent.tracing import flush
 
 GOLD = Path("eval/gold.jsonl")
 RESULTS = Path(os.environ.get("EVAL_RESULTS", "eval/results"))
@@ -80,6 +81,7 @@ def run_case(case: dict) -> dict:
         "sources": list(sources),
         "route": info["route"],
         "steps": info["steps"],
+        "cost": info["cost"],
         "grounding": info["grounding"],
         "contexts": [p["text"] for p in info["passages"]],
         "blocked": reply.strip() == BLOCKED,
@@ -107,6 +109,11 @@ def report(results: list[dict]) -> None:
             print(
                 f"FAIL #{r['id']} {r['question']} -> {', '.join(failed)} (route {r['route']})"
             )
+    print("\nRoute         questions  avg cost  per 1,000")
+    for route in sorted({r["route"] for r in results}):
+        costs = [r["cost"] for r in results if r["route"] == route]
+        average = statistics.mean(costs)
+        print(f"{route:13} {len(costs):9}  ${average:.5f}  ${average * 1000:8.2f}")
     print("\nStep         p50 ms  p95 ms")
     for step in ("router", "search", "model", "grounding"):
         values = [r["steps"][step] for r in results if step in r["steps"]]
@@ -130,6 +137,7 @@ def main() -> None:
     path.write_text("".join(json.dumps(r) + "\n" for r in results))
     report(results)
     print(f"\nSaved {path}")
+    flush()
 
 
 if __name__ == "__main__":

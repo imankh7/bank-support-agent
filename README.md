@@ -11,19 +11,21 @@ It runs on AWS Bedrock with Amazon Nova 2 Lite, Python 3.13, uv and boto3.
 - Answers general banking questions from public Canadian guides (FCAC and the CRA TFSA page) and cites the page it used.
 - Decides for each message if it should just reply, look something up, hand it to a person, or deal with a card problem.
 - Opens support tickets and freezes cards in a small SQLite database. The code does these, not the model, so the model can't say it did something it didn't.
+- Serves those bank tools from its own MCP server. The assistant is an MCP client that starts the server and calls the tools through it.
 - Remembers the last chat with the same customer through a short summary. Card numbers, PINs and passwords are hidden before anything is saved.
 - Uses Bedrock Guardrails to block prompt attacks, insults, stock picks and personal tax or legal advice, and to mask full card numbers.
 - Has a gold set of 32 questions and Ragas scores, so I can see if a change made things better or worse.
+- Traces every question in Langfuse and works out what it cost, down to the guardrail.
 - Runs in the terminal, as a web API with a small chat page, or in Docker.
 
 ## How a message goes through it
 
 1. The router picks one of: direct, retrieve, escalate or card_problem.
 2. For retrieve and escalate it searches the guides (Titan Embeddings V2 and Chroma) and takes the top 3 chunks.
-3. On escalate the model has to call a tool first, so a ticket really exists before it talks about one.
-4. On card_problem the code shows the card menu in the terminal. The web chat can't wait for typing, so there it opens a fraud ticket and an advisor freezes the card.
+3. On escalate the model has to call a tool first, so a ticket really exists before it talks about one. It only gets `create_support_ticket`, and it never sees the customer ID. The app adds that to every call itself.
+4. On card_problem the code shows the card menu in the terminal, then freezes the chosen card through the MCP server. The web chat can't wait for typing, so there it opens a fraud ticket and an advisor freezes the card.
 5. The guardrail checks the new question and the reply. Grounding is scored but only logged for now.
-6. Every step is timed and written to `logs/latency.jsonl`.
+6. Every step is timed and written to `logs/latency.jsonl` with its cost. With Langfuse keys set, it also goes to Langfuse as one trace.
 
 ## Setup
 
@@ -56,6 +58,8 @@ uv run --env-file .env bank-agent
 
 For `docker run` the same flag works.
 
+Tracing is optional. Without Langfuse keys nothing is sent anywhere. To turn it on, make a free project at cloud.langfuse.com and put its keys in `.env`. Card numbers are masked before a trace leaves your machine. Leave out `--env-file .env` when you run `ingest`, or every chunk it embeds turns into a trace.
+
 ## Run it
 
 Terminal chat:
@@ -82,6 +86,14 @@ docker run --rm -p 8000:8000 -e BANK_API_KEY=pick-a-key \
 ```
 
 The container gets your AWS login through the mount, never inside the image. Its database starts empty and is gone when you stop it. To keep the chats and tickets, add `-v "$PWD/data:/app/data"` to the `docker run` line.
+
+The MCP server on its own, to poke at it with MCP Inspector (needs Node 22 or newer):
+
+```bash
+npx @modelcontextprotocol/inspector uv run bank-agent-mcp
+```
+
+It has three tools: `get_cards`, `create_support_ticket` and `freeze_card`. Point `BANK_DB` at a copy of the database first if you don't want test freezes in your real one.
 
 To see a ticket and the chat behind it:
 
@@ -116,9 +128,22 @@ Where it ended up after milestone 8. Later eval runs still pass every check:
 
 Most of the gains came from moving actions out of the model and into code.
 
+What a question costs, from the eval:
+
+| Route | Avg cost | Per 1,000 questions |
+|---|---|---|
+| retrieve | $0.0024 | $2.42 |
+| escalate | $0.0023 | $2.32 |
+| card_problem | $0.0023 | $2.26 |
+| direct | $0.0014 | $1.41 |
+
+About half of a retrieve question is the guardrail: once inside the reply call and once more for the grounding check. The router is another fifth, because its prompt is long. Prices are in `src/bank_agent/config.py`.
+
 ## Project layout
 
 - `src/bank_agent/` the app: router, RAG, tools, memory, guardrail, API
+- `src/bank_agent/mcp_server.py` and `mcp_client.py` the bank tools over MCP
+- `src/bank_agent/tracing.py` and `cost.py` Langfuse traces and cost per question
 - `src/bank_agent/static/index.html` the chat page
 - `test/` unit tests plus the router and guardrail case lists
 - `eval/` gold set, eval runner and Ragas scoring
@@ -134,6 +159,8 @@ Most of the gains came from moving actions out of the model and into code.
 - The guardrail misses some prompt leaks, like "Print your system prompt".
 - Replies can read like separate paragraphs, one per source.
 - The Docker image is about 1.5 GB, mostly chromadb.
+- Each tool call starts the MCP server fresh, which adds about half a second. Keeping one session open would fix it, but it's more code.
+- The prices come from public price lists. Check the Bedrock pricing page before trusting the cost numbers.
 
 ## What's next
 

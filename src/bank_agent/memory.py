@@ -1,4 +1,4 @@
-from bank_agent.llm import MODEL_ID, client
+from bank_agent.llm import MODEL_ID, converse
 
 SUMMARY_PROMPT = """
 Summarize this bank support chat in 2 or 3 short sentences, so the assistant can help the same customer next time.
@@ -10,7 +10,8 @@ Summarize this bank support chat in 2 or 3 short sentences, so the assistant can
 
 def summarize(messages: list[dict]) -> str:
     chat = "\n".join(f"{message['role']}: {message['text']}" for message in messages)
-    response = client.converse(
+    response = converse(
+        "summary",
         modelId=MODEL_ID,
         system=[{"text": SUMMARY_PROMPT}],
         messages=[{"role": "user", "content": [{"text": f"<chat>\n{chat}\n</chat>"}]}],
