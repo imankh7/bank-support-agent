@@ -1,6 +1,7 @@
 import boto3
 
 from bank_agent.config import GUARDRAIL_ID, GUARDRAIL_VERSION, REGION
+from bank_agent.cost import add, converse_guardrail_usage, guardrail_cost, token_cost
 from bank_agent.prompts import SYSTEM_PROMPT
 from bank_agent.tracing import observe
 
@@ -25,26 +26,47 @@ def converse(name: str, **kwargs) -> dict:
     ) as generation:
         response = client.converse(**kwargs)
         usage = response.get("usage", {})
+        tokens = {
+            "input": usage.get("inputTokens", 0),
+            "output": usage.get("outputTokens", 0),
+        }
+        cost = token_cost(kwargs["modelId"], tokens)
+        # the guardrail inside Converse is billed too, in text units
+        guarded = converse_guardrail_usage(
+            response.get("trace", {}).get("guardrail", {})
+        )
+        cost["guardrail"] = guardrail_cost(guarded)
+        cost["total"] += cost["guardrail"]
+        add(cost["total"])
         generation.update(
             output=response["output"]["message"],
-            usage_details={
-                "input": usage.get("inputTokens", 0),
-                "output": usage.get("outputTokens", 0),
+            usage_details=tokens,
+            cost_details=cost,
+            metadata={
+                "stop_reason": response["stopReason"],
+                "guardrail_usage": guarded,
             },
-            metadata={"stop_reason": response["stopReason"]},
         )
     return response
 
 
 def apply_guardrail(name: str, **kwargs) -> dict:
-    with observe(name, as_type="guardrail", input=kwargs["content"]) as observation:
+    # a generation, not a guardrail observation: Langfuse drops cost on the guardrail type
+    with observe(
+        name, as_type="generation", model="bedrock-guardrail", input=kwargs["content"]
+    ) as observation:
         response = client.apply_guardrail(
             guardrailIdentifier=GUARDRAIL["guardrailIdentifier"],
             guardrailVersion=GUARDRAIL["guardrailVersion"],
             **kwargs,
         )
+        usage = response.get("usage", {})
+        cost = guardrail_cost(usage)
+        add(cost)
         observation.update(
-            output=response["action"], metadata={"usage": response.get("usage", {})}
+            output=response["action"],
+            cost_details={"total": cost},
+            metadata={"usage": usage},
         )
     return response
 

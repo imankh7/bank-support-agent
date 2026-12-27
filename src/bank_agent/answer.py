@@ -1,3 +1,4 @@
+from bank_agent.cost import meter
 from bank_agent.database import get_cards
 from bank_agent.llm import chat, chat_with_tools, check_grounding, is_blocked_input
 from bank_agent.mcp_client import tool_config, tool_runner
@@ -79,11 +80,14 @@ def answer(
     last_summary: str | None = None,
     card_menu: bool = True,
 ) -> tuple[str, dict, dict]:
-    with trace("answer", question, customer_id, session_id) as root:
+    with trace("answer", question, customer_id, session_id) as root, meter() as spent:
         reply, sources, info = answer_steps(
             history, question, customer_id, session_id, last_summary, card_menu
         )
-        root.update(output=reply, metadata={"route": info["route"]})
+        info["cost"] = spent.total
+        root.update(
+            output=reply, metadata={"route": info["route"], "cost_usd": info["cost"]}
+        )
     return reply, sources, info
 
 

@@ -26,6 +26,7 @@ def log_latency(info: dict) -> None:
         "route": info["route"],
         "steps": info["steps"],
         "total_ms": sum(info["steps"].values()),
+        "cost_usd": info.get("cost"),
     }
     with LOG_FILE.open("a") as file:
         file.write(json.dumps(line) + "\n")
